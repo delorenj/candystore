@@ -1,0 +1,28 @@
+SELECT id, received_at, raw FROM events
+                WHERE (received_at, id) > ('2026-11-22T00:00:00+00:00'::timestamptz, '0dae822f-8fc0-4112-d309-558af80b9e56') AND received_at < '2026-11-25T18:53:21+00:00'::timestamptz
+                ORDER BY received_at, id LIMIT 1000;
+
+Limit  (cost=213313.46..213430.13 rows=1000 width=42) (actual time=239.651..249.954 rows=1000 loops=1)
+  Buffers: shared hit=16133 read=173898 written=1
+  ->  Gather Merge  (cost=213313.46..277234.92 rows=547860 width=42) (actual time=235.482..245.746 rows=1000 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=16133 read=173898 written=1
+        ->  Sort  (cost=212313.43..212998.26 rows=273930 width=42) (actual time=214.712..214.729 rows=746 loops=3)
+              Sort Key: received_at, id
+              Sort Method: top-N heapsort  Memory: 119kB
+              Buffers: shared hit=16133 read=173898 written=1
+              Worker 0:  Sort Method: top-N heapsort  Memory: 119kB
+              Worker 1:  Sort Method: top-N heapsort  Memory: 119kB
+              ->  Parallel Seq Scan on events  (cost=0.00..197294.15 rows=273930 width=42) (actual time=24.851..201.345 rows=218133 loops=3)
+                    Filter: ((received_at < '2026-11-25 18:53:21+00'::timestamp with time zone) AND (ROW(received_at, id) > ROW('2026-11-22 00:00:00+00'::timestamp with time zone, '0dae822f-8fc0-4112-d309-558af80b9e56'::uuid)))
+                    Rows Removed by Filter: 115200
+                    Buffers: shared hit=16103 read=173898 written=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.174 ms
+JIT:
+  Functions: 13
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 2.782 ms, Inlining 0.000 ms, Optimization 0.974 ms, Emission 9.902 ms, Total 13.658 ms
+Execution Time: 252.192 ms

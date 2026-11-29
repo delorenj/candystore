@@ -160,9 +160,13 @@ def init_schema() -> None:
     if not migrations_dir.exists():
         return
 
+    # 012 is an online, operator-run migration. Replaying it at boot would
+    # either put CONCURRENTLY inside this transaction or rebuild a large index.
+    online_migrations = {"012_received_at_index.sql"}
     with cursor() as cur:
         for path in sorted(migrations_dir.glob("*.sql")):
-            cur.execute(path.read_text(encoding="utf-8"))
+            if path.name not in online_migrations:
+                cur.execute(path.read_text(encoding="utf-8"))
 
     warn_on_collation_drift()
 

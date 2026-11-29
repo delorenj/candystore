@@ -1,0 +1,59 @@
+SELECT id, type, time, producer, service, domain, actor, data,
+                correlationid, raw, COALESCE(
+    (SELECT m.slug FROM project_dir_map m WHERE m.work_dir = COALESCE(NULLIF(data->>'working_directory', ''), NULLIF(data->'payload'->>'cwd', ''))),
+    (SELECT p.slug FROM projects p WHERE p.slug = NULLIF(data->>'project', '')),
+    (SELECT a.slug FROM project_alias a WHERE a.alias = lower(NULLIF(data->>'repo', ''))),
+    (SELECT a.slug FROM project_alias a WHERE a.alias = lower(NULLIF(data->>'slug', '')))
+) AS project, CASE
+    WHEN data->'payload' ? 'agent_id'                            THEN 'subagent'
+    WHEN starts_with(producer, 'hermes-agent:')                  THEN 'pm_agent'
+    WHEN actor->>'type' = 'ticket_provider'                      THEN 'ticket_webhook'
+    WHEN producer = 'n8n'
+         OR starts_with(source, 'urn:33god:integration:n8n:')    THEN 'n8n_workflow'
+    WHEN actor->>'type' = 'agent_cli'                            THEN 'agent'
+    WHEN actor->>'type' = 'service'
+         OR starts_with(source, 'urn:33god:service:')
+         OR starts_with(source, 'urn:33god:skill:')              THEN 'service'
+    WHEN actor->>'type' = 'operator'                             THEN 'operator'
+    ELSE 'other'
+END AS class,
+                received_at FROM events WHERE received_at > '2026-11-25T18:48:21+00:00'::timestamptz
+                ORDER BY received_at LIMIT 200;
+
+Limit  (cost=196220.00..197911.79 rows=200 width=1246) (actual time=268.980..277.968 rows=200 loops=1)
+  Buffers: shared hit=16796 read=173959 dirtied=42750 written=42587
+  ->  Gather Merge  (cost=196220.00..201134.66 rows=581 width=1246) (actual time=262.699..271.678 rows=200 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=16796 read=173959 dirtied=42750 written=42587
+        ->  Sort  (cost=195219.97..195220.58 rows=242 width=1206) (actual time=252.495..252.501 rows=100 loops=3)
+              Sort Key: events.received_at
+              Sort Method: quicksort  Memory: 449kB
+              Buffers: shared hit=16139 read=173936 dirtied=42750 written=42587
+              Worker 0:  Sort Method: quicksort  Memory: 370kB
+              Worker 1:  Sort Method: quicksort  Memory: 408kB
+              ->  Parallel Seq Scan on events  (cost=0.00..195210.39 rows=242 width=1206) (actual time=252.235..252.354 rows=199 loops=3)
+                    Filter: (received_at > '2026-11-25 18:48:21+00'::timestamp with time zone)
+                    Rows Removed by Filter: 333134
+                    Buffers: shared hit=16068 read=173933 dirtied=42750 written=42587
+        SubPlan 1
+          ->  Index Scan using project_dir_map_pkey on project_dir_map m  (cost=0.29..8.30 rows=1 width=11) (actual time=0.005..0.005 rows=1 loops=200)
+                Index Cond: (work_dir = COALESCE(NULLIF((events.data ->> 'working_directory'::text), ''::text), NULLIF(((events.data -> 'payload'::text) ->> 'cwd'::text), ''::text)))
+                Buffers: shared hit=591 read=9
+        SubPlan 2
+          ->  Seq Scan on projects p  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                Filter: (slug = NULLIF((events.data ->> 'project'::text), ''::text))
+        SubPlan 3
+          ->  Seq Scan on project_alias a  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                Filter: (alias = lower(NULLIF((events.data ->> 'repo'::text), ''::text)))
+        SubPlan 4
+          ->  Seq Scan on project_alias a_1  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                Filter: (alias = lower(NULLIF((events.data ->> 'slug'::text), ''::text)))
+Planning:
+  Buffers: shared hit=80 read=25 dirtied=5 written=2
+Planning Time: 0.810 ms
+JIT:
+  Functions: 35
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 1.980 ms, Inlining 0.000 ms, Optimization 1.068 ms, Emission 12.049 ms, Total 15.097 ms
+Execution Time: 279.505 ms

@@ -1,0 +1,13 @@
+SELECT id, received_at, raw FROM events
+                WHERE (received_at, id) > ('2026-11-22T00:00:00+00:00'::timestamptz, '0dae822f-8fc0-4112-d309-558af80b9e56') AND received_at < '2026-11-25T18:53:21+00:00'::timestamptz
+                ORDER BY received_at, id LIMIT 1000;
+
+Limit  (cost=0.42..652.94 rows=1000 width=42) (actual time=0.013..0.861 rows=1000 loops=1)
+  Buffers: shared hit=269 read=179 written=2
+  ->  Index Scan using idx_events_received_at on events  (cost=0.42..428943.98 rows=657365 width=42) (actual time=0.011..0.818 rows=1000 loops=1)
+        Index Cond: ((ROW(received_at, id) > ROW('2026-11-22 00:00:00+00'::timestamp with time zone, '0dae822f-8fc0-4112-d309-558af80b9e56'::uuid)) AND (received_at < '2026-11-25 18:53:21+00'::timestamp with time zone))
+        Buffers: shared hit=269 read=179 written=2
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.200 ms
+Execution Time: 0.897 ms
