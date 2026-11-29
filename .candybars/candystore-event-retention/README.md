@@ -19,3 +19,14 @@ Nothing is deleted that is not already durable in an archive.
 Rules (operator, 2026-11-23): `agent.tool.requested`, `agent.hook.updated` and
 `llm.allowance.observed` at 30 days. The first manual run removed 303,462
 tool.requested rows (archive 136 MB, SHA-256 in its manifest).
+
+Rules (2026-11-29): the agent rules became entity families,
+`bloodbank.agent.tool.*`, `bloodbank.agent.hook.*` and `bloodbank.system.hook.*`,
+all at 30 days. Exact-type rules had left `agent.tool.completed` (the largest type
+by bytes, 7.8 GB, 398k rows past 30 days) and the hook-hub snapshot
+`system.hook.updated` (3.0 GB, 90 s TTL heartbeats) unbounded, so the table kept
+growing while the job reported success every day. A family is resolved against
+the types present at run time, so a sibling a producer adds later is covered
+without editing the rules. `candystore prune` refuses a family with fewer than
+three literal segments (`bloodbank.agent.*`), so a rule can never widen into
+durable facts such as `llm.usage.recorded`, which stays unruled.

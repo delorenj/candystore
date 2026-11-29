@@ -14,15 +14,24 @@ Eligibility is by arrival (`received_at`), with one cutoff fixed per run from
 the database clock, so late-arriving or future-dated events are never early
 candidates. PostgreSQL DELETE makes space reusable inside the table; it does
 not shrink the files on disk. Pruning caps growth, it does not reclaim disk.
+
+A type may name a whole family with a trailing wildcard segment, e.g.
+`bloodbank.agent.tool.*`. The family is resolved against the types actually
+present when the run starts, so a sibling a producer adds later
+(`agent.tool.failed`) falls under the rule without anyone editing it. Only a
+family of one entity is allowed: at least three literal segments before the
+wildcard, so `bloodbank.agent.*` or `*` (which would sweep durable business
+facts such as `llm.usage.recorded`) is refused before connecting.
 """
 from __future__ import annotations
 
+import fnmatch
 import gzip
 import hashlib
 import json
 import os
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC
 from pathlib import Path
 from typing import Any
@@ -34,6 +43,34 @@ DEFAULT_ARCHIVE_DIR = Path(
 )
 BATCH_STATEMENT_TIMEOUT = "300s"
 _TYPE = re.compile(r"[A-Za-z0-9_.:-]+")
+# A family: >= 3 literal segments, then exactly one trailing `*` segment.
+_FAMILY = re.compile(r"[A-Za-z0-9_:-]+(?:\.[A-Za-z0-9_:-]+){2,}\.\*")
+# Loose index scan over idx_events_type: one probe per distinct type (~100),
+# not a pass over millions of rows.
+_DISTINCT_TYPES = (
+    "WITH RECURSIVE t(type) AS ("
+    " (SELECT type FROM events ORDER BY type LIMIT 1)"
+    " UNION ALL"
+    " SELECT (SELECT e.type FROM events e WHERE e.type > t.type ORDER BY e.type LIMIT 1)"
+    " FROM t WHERE t.type IS NOT NULL"
+    ") SELECT type FROM t WHERE type IS NOT NULL"
+)
+
+
+def _valid_selector(selector: str) -> bool:
+    return bool(_TYPE.fullmatch(selector) or _FAMILY.fullmatch(selector))
+
+
+def resolve_types(selectors: Iterable[str], present: Iterable[str]) -> list[str]:
+    """Exact types as given, plus every present type a family selector matches."""
+    present = list(present)
+    resolved: set[str] = set()
+    for selector in selectors:
+        if "*" in selector:
+            resolved.update(t for t in present if fnmatch.fnmatchcase(t, selector))
+        else:
+            resolved.add(selector)
+    return sorted(resolved)
 
 
 def _columns(cur) -> list[str]:
@@ -70,9 +107,16 @@ def prune(
     limit: int | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Archive then delete events of `types` that arrived over N days ago."""
-    if not types or any(not _TYPE.fullmatch(t) for t in types):
-        raise ValueError("at least one event type is required, e.g. bloodbank.agent.tool.requested")
+    """Archive then delete events of `types` that arrived over N days ago.
+
+    `types` holds exact types and/or entity families (`bloodbank.agent.tool.*`).
+    """
+    if not types or any(not _valid_selector(t) for t in types):
+        raise ValueError(
+            "at least one event type or entity family is required, e.g."
+            " bloodbank.agent.tool.requested or bloodbank.agent.tool.*"
+            " (a family needs 3 literal segments before the trailing .*)"
+        )
     if not 1 <= older_than_days <= 3650:
         raise ValueError("--older-than must be between 1 and 3650 days")
     if not 1 <= batch <= 50_000:
@@ -83,20 +127,31 @@ def prune(
             cur.execute("SET statement_timeout = %s", (BATCH_STATEMENT_TIMEOUT,))
             cur.execute("SELECT now() - make_interval(days => %s), now()", (older_than_days,))
             cutoff, started = cur.fetchone()
+            present: list[str] = []
+            if any("*" in t for t in types):
+                cur.execute(_DISTINCT_TYPES)
+                present = [row[0] for row in cur.fetchall()]
         conn.commit()
+        resolved = resolve_types(types, present)
         report: dict[str, Any] = {
-            "types": sorted(set(types)),
+            "types": resolved,
             "older_than_days": older_than_days,
             "cutoff": cutoff.astimezone(UTC).isoformat(),
             "dry_run": dry_run,
             "deleted": {},
         }
+        if any("*" in t for t in types):
+            report["selectors"] = sorted(set(types))
+        if not resolved:
+            if not dry_run:
+                report["archive"] = None
+            return report
         if dry_run:
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT type, count(*) FROM events WHERE type = ANY(%s) AND received_at < %s"
                     " GROUP BY type ORDER BY type",
-                    (list(types), cutoff),
+                    (resolved, cutoff),
                 )
                 report["eligible"] = dict(cur.fetchall())
             conn.rollback()

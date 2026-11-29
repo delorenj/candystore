@@ -1,15 +1,25 @@
-# CandyStore event retention: one rule per line, "<event type> <days>".
+# CandyStore event retention: one rule per line, "<selector> <days>".
 # Rows older than <days> by ARRIVAL (received_at) are archived to
 # ~/backups/candystore/event-archive/*.jsonl.gz, fsynced, then deleted.
 # Restore any archive with: uv run candystore restore <file.jsonl.gz>
 #
-# Add a type here to put it under retention. Measured volume (2026-11-23),
-# rows total / older than 30 days:
-#   agent.hook.updated        2.46M / 848k   (payload-free hook health facts)
-#   llm.usage.recorded        1.01M / 314k
-#   agent.tool.completed      867k  / 301k
-#   llm.allowance.observed    851k  / 397k
-#   cron.candybar.*           750k  / 0      (began 2026-10-26)
-bloodbank.agent.tool.requested 30
-bloodbank.agent.hook.updated 30
+# A selector is an exact type or an entity family ending in ".*" (at least
+# three literal segments first, so a family can never widen to a domain). A
+# family covers every sibling present at run time, including types a
+# producer adds later, so a new agent.tool.* type cannot silently escape.
+#
+# Ephemeral telemetry only. Durable business facts (llm.usage.recorded,
+# billing.*, ledger-like events) have no rule and are kept.
+#
+# Measured volume (2026-11-29), rows total / older than 30 days / stored bytes:
+#   agent.tool.completed      1.04M / 398k / 7.8 GB  (was uncovered; top type by bytes)
+#   agent.hook.updated        1.85M / 10k  / 6.4 GB  (payload-free hook-hub facts)
+#   llm.usage.recorded        1.15M / 522k / 3.1 GB  (durable: no rule)
+#   system.hook.updated       153k  / 73k  / 3.0 GB  (hook-hub snapshots, 90 s TTL; was uncovered)
+#   agent.tool.requested      651k  / 4k   / 2.1 GB
+#   cron.candybar.*           ~1.0M / 98k  / 1.9 GB  (no rule; Candybar keeps its own run history)
+#   llm.allowance.observed    361k  / 10k  / 0.7 GB
+bloodbank.agent.tool.* 30
+bloodbank.agent.hook.* 30
+bloodbank.system.hook.* 30
 bloodbank.llm.allowance.observed 30

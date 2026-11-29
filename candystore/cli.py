@@ -173,7 +173,8 @@ def parser() -> argparse.ArgumentParser:
     )
     prune.add_argument(
         "--type", dest="types", action="append", required=True,
-        help="event type to prune (repeatable), e.g. bloodbank.agent.tool.requested",
+        help="event type or entity family to prune (repeatable), e.g."
+        " bloodbank.agent.tool.requested or bloodbank.agent.tool.*",
     )
     prune.add_argument(
         "--older-than", type=int, required=True, metavar="DAYS", help="arrival age in days"
