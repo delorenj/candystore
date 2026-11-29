@@ -216,7 +216,8 @@ mise exec -- python scripts/candys85_repro.py --require-http-errors
 # baseline exit 1: explicit desired HTTP behavior is still missing
 ```
 
-Final actual characterization: **13 wire cases**, exit 0:
+Original candidate `30ebaad` characterization (retained receipt; gate coverage
+corrected by the independent-review follow-up below): **13 wire cases**, exit 0:
 
 - Nov26 offsets 0/35000 and Nov27 offsets 0/33000 all HTTP 200, 1000 rows each;
   respectively 0.0320/0.2545/0.0327/0.2457s. This healthy synthetic corpus does
@@ -225,7 +226,8 @@ Final actual characterization: **13 wire cases**, exit 0:
   100ms DB budget all produce real SQLSTATE 57014 `QueryCanceled` and wire
   `RemoteDisconnected` in 0.1023–0.1031s. Lock is deliberate fault injection, not
   claimed as historic cause; no cancellation exception is mocked.
-- After rollback/release, early page returns HTTP 200 (transaction recovery).
+- After rollback/release, early page returns HTTP 200. The original recovery
+  assertion checked status only; review F2 and its correction are recorded below.
 - DB connection-refused, injected preview ValueError and injected circular JSON
   serialization each independently yield remote-close on baseline. Only the last
   two use Python fault injection; neither is asserted as a historical payload bug.
@@ -274,7 +276,10 @@ read reliability**, before any edits to application main/query:
 3. **Promote repair mode into the repair gate:** all13 wire cases must pass with
    four real cancellations+connection refusal503 and two unexpected faults500;
    keep1000-row early/deep day-window success,400 behavior, bounded budgets and
-   post-cancellation recovery. Add the source owners' full DB-backed suite against
+   exact post-cancellation page identity/order/window/schema. Public errors must
+   exclude synthetic fault DSN/SQL/payload canaries across the full JSON body;
+   verify the gate rejects leak and damaged-recovery controls, not just statuses.
+   Add the source owners' full DB-backed suite against
    a fresh throwaway DB. Unit-mocked QueryCanceled alone is insufficient.
 4. **No collector-specific workaround:** any later client change belongs to the
    delonet-daily-report owner and must preserve failed/partial coverage honestly;
@@ -348,3 +353,91 @@ Issues during investigation (not hidden as passing checks):
   `docker rm -f -v`; no final fixture container remains. Possible earlier
   disposable-volume residue is not production data loss or a live failure cause.
 - No push/merge pending parent independent review. No ticket state changed.
+
+## Independent-review correction — F1/F2 on `30ebaad`
+
+Parent review marked the original candidate **NOT_READY** for two confirmed
+false-green test-gate defects. This follow-up changes only this document and
+`scripts/candys85_repro.py`; historical conclusions and the closed live ledger
+are unchanged. No application repair or additional live request was made.
+
+- **F1 (original lines 211–216): unsafe error content accepted.** The old gate
+  accepted the right status and any bounded nonempty error, even if it exposed a
+  synthetic DSN, SQL or payload. Preview and serializer fault injection now carry
+  named synthetic DSN/SQL/payload canaries. The serializer fault is raised from
+  `_json_default` during the real `_send_json` serialization path, replacing the
+  circular-object fault so the exception itself can contain canaries. The gate
+  keeps expected 503/500, nonempty string `error` and <2048-character JSON checks,
+  and rejects canaries/DSN/SQL markers anywhere in the public JSON body, including
+  extra fields. Failure logs contain a boolean, not the sensitive response text.
+  This is a canary/raw-marker regression assertion, not a universal information-
+  leakage detector or an application security repair.
+- **F2 (original lines 252–254): status-only recovery accepted.** Extracted
+  `assert_healthy_page` and invoke it through every expected HTTP 200 check,
+  including `healthy-after-cancel`. It checks the full exact from/to window,
+  limit, offset, required null total, 1000-event array, unique IDs and exact
+  identities/order. Recovery can no longer pass with an empty page or missing
+  schema. The original timing/plan receipts above remain original-run evidence,
+  not proof those missing assertions existed in `30ebaad`.
+
+### Corrected execution and gate mutation controls
+
+All runs use the script's owned disposable PG16/tmpfs + real HTTP handler. The
+mutation runner patches boundaries only in memory, never application source.
+It adapts the reviewer's leak and malformed-recovery controls and adds independent
+canary and schema/order controls. The original reviewer file was **read only**:
+`candys85-review-gate-mutations.py`, SHA-256
+`6e2b0cc85cb4b2ed03d3acf86c6357c79d143497afcc7da22ad33603cdfea1f3`.
+
+Commands from this worktree (scratch root as recorded above):
+
+```bash
+mise exec -- python scripts/candys85_repro.py
+mise exec -- python scripts/candys85_repro.py --require-http-errors
+mise exec -- python "$TMPDIR/candys85-fix-gate-controls.py"
+```
+
+| Corrected run/control | Actual result |
+|---|---|
+| Unrepaired characterization | exit 0; all 13 cases; exact recovery 1000 IDs/schema checked |
+| Unrepaired `--require-http-errors` | expected exit 1; exactly seven baseline missing HTTP responses |
+| Safe bounded boundary (positive) | gate exit 0; 13 cases; all seven errors safely mapped; both injected canary faults encountered |
+| Original review DSN/SQL/payload leak | gate exit 1; seven rejected responses despite correct statuses and bounded JSON |
+| Echo only actual injected exception messages | gate exit 1; exactly two rejected canary-bearing faults |
+| Synthetic DSN in extra JSON field | gate exit 1; seven rejected responses |
+| Synthetic SQL in extra JSON field | gate exit 1; seven rejected responses |
+| Synthetic payload in extra JSON field | gate exit 1; seven rejected responses |
+| First post-cancel HTTP 200 `{"events": []}` | rejected with AssertionError after four real cancellations |
+| First post-cancel full schema but empty events | rejected with AssertionError |
+| First post-cancel reversed event order | rejected with AssertionError |
+| First post-cancel wrong day window | rejected with AssertionError |
+| First post-cancel missing `total` | rejected with KeyError (required schema absent) |
+
+Control runner actual exit 0 means **all 11 expectations held**, not that unsafe
+boundaries passed: one positive control, five rejected error-leak controls and
+five rejected recovery controls. A separate result check verified exact failure
+counts, not just each runner's process exit. Corrected characterization early/deep
+pages remained 200/1000; recovery was 200/1000 in 0.0295s. Natural deep synthetic
+pages still do not reproduce a production five-second timeout by depth alone.
+
+Additional actual checks: `mise run lint` and dedicated script Ruff both exit 0,
+All checks passed; quarantined targeted pytest command above **37 passed in
+2.11s**; `git diff --check` clean. All new fixture containers removed. No full
+repository suite or production query was run. No skills were written in this
+follow-up.
+
+Correction receipts (profile scratch, original receipts above preserved):
+
+| File | SHA-256 |
+|---|---|
+| `candys85-fix-characterization.log` | `1d91766385529a81fddaab7076ec9f8f1dcf0bfa0b7af01cac95b99bae15444f` |
+| `candys85-fix-repair-contract.log` | `0d26403a818f7feb54201960386306faf2d6b68850bff093287357a81f12f138` |
+| `candys85-fix-gate-controls.py` | `821c8d7bd93ccf18d2bb28bf95c84884d0bb69da06329040cd9d4a146d44d3d8` |
+| `candys85-fix-gate-controls.log` | `628524c8918c4c5d71f9a46891179455c23e22618d9501a5b7d785fbd5ad4d54` |
+| `candys85-fix-targeted-pytest.log` | `3dc2ad199477640cc47d458568c387a6de9fd71bb7670364c57e9a98dee3cb3d` |
+| `candys85-fix-script.diff` | `08cef6d0d7dc5163a201d1e258a95622449e83d5de61a92f6eeaa227140c4f5a` |
+
+Exact script patch for this follow-up is reproducible with
+`git diff 30ebaadc0327759db0e51949c8bb6abeeb44ede0 HEAD -- scripts/candys85_repro.py`
+after the owned-path commit. Parent independent review remains the next gate;
+no push, merge, ticket mutation or scheduled-chain acceptance is claimed.

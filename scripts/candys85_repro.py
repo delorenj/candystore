@@ -31,6 +31,34 @@ import psycopg2
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+FAULT_CANARIES = {
+    "dsn": "postgresql://candys85:***@127.0.0.1/candys85_sensitive_dsn",
+    "sql": "SELECT candys85_sensitive_sql FROM synthetic_events",
+    "payload": "candys85_sensitive_payload",
+}
+FAULT_DETAIL = "; ".join(FAULT_CANARIES.values())
+SENSITIVE_ERROR_MARKERS = (
+    "postgresql://", "postgres://", "select ", "synthetic_payload",
+    "candys85_sensitive_dsn", "candys85_sensitive_sql", *FAULT_CANARIES.values(),
+)
+
+
+def assert_healthy_page(body, day, offset):
+    assert isinstance(body, dict), "healthy page must be a JSON object"
+    assert body.get("window") == {
+        "from": f"2026-11-{day}T00:00:00Z", "to": f"2026-11-{day+1}T00:00:00Z",
+    }, "healthy page window mismatch"
+    assert body["limit"] == 1000 and body["offset"] == offset
+    assert body["total"] is None
+    assert isinstance(body.get("events"), list) and len(body["events"]) == 1000
+    ids = [e["id"] for e in body["events"]]
+    assert len(set(ids)) == 1000
+    # Strictly increasing fixture times give exact IDs without walking pages.
+    highest = (day - 25) * 40000 - offset
+    expected = [str(uuid.UUID(hashlib.md5(str(i).encode()).hexdigest()))
+                for i in range(highest, highest-1000, -1)]
+    assert ids == expected, "healthy page identity/order mismatch"
+
 
 def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, timeout=35).strip()
@@ -208,32 +236,25 @@ def exercise(dsn, require_http_errors):
         observed.append(result)
         if expected < 500:
             assert result["status"] == expected, result
+            if expected == 200:
+                assert_healthy_page(body, day, offset)
         elif require_http_errors:
+            public_body = json.dumps(body)
+            leaked = any(marker.lower() in public_body.lower()
+                         for marker in SENSITIVE_ERROR_MARKERS)
             if not (result["status"] == expected and isinstance(body, dict)
                     and isinstance(body.get("error"), str) and body["error"]
-                    and len(json.dumps(body)) < 2048):
+                    and len(public_body) < 2048 and not leaked):
                 failures.append({"case": label, "expected_http_json_error": expected,
-                                 "actual_status": result["status"]})
+                                 "actual_status": result["status"],
+                                 "sensitive_error_content": leaked})
         else:
             assert result["status"] is None and result["error"] == "RemoteDisconnected", result
         return result, body
 
     try:
         for day, offset in ((26, 0), (26, 35000), (27, 0), (27, 33000)):
-            _, body = check("healthy-page", day, offset, 200)
-            assert isinstance(body, dict)
-            assert body["window"]["from"] == f"2026-11-{day}T00:00:00Z"
-            assert body["window"]["to"] == f"2026-11-{day+1}T00:00:00Z"
-            assert body["limit"] == 1000 and body["offset"] == offset
-            assert body["total"] is None and len(body["events"]) == 1000
-            ids = [e["id"] for e in body["events"]]
-            assert len(set(ids)) == 1000
-            # With strictly increasing fixture timestamps, these are the exact IDs
-            # for this page; catches range/order/offset drift without walking pages.
-            highest = (day - 25) * 40000 - offset
-            expected = [str(uuid.UUID(hashlib.md5(str(i).encode()).hexdigest()))
-                        for i in range(highest, highest-1000, -1)]
-            assert ids == expected
+            check("healthy-page", day, offset, 200)
         check("short-search-stays-400", 26, 0, 400, "&q=ab")
         explain_plans(dsn, query, db)
 
@@ -259,13 +280,12 @@ def exercise(dsn, require_http_errors):
         with patch.dict(os.environ, {"DATABASE_URL":
                             f"postgresql://candys85@127.0.0.1:{closed_port}/candys85_test"}):
             check("db-connect-refusal", 26, 35000, 503)
-        with patch.object(
-            query, "_preview_from_row", side_effect=ValueError("synthetic preview fault")
-        ):
+        with patch.object(query, "_preview_from_row", side_effect=ValueError(FAULT_DETAIL)):
             check("preview-exception", 26, 35000, 500)
-        cycle = {}
-        cycle["events"] = cycle
-        with patch.object(main, "list_feed", return_value=cycle):
+        with (
+            patch.object(main, "list_feed", return_value={"events": [object()]}),
+            patch.object(main, "_json_default", side_effect=ValueError(FAULT_DETAIL)),
+        ):
             check("serialization-exception", 26, 35000, 500)
     finally:
         server.shutdown()
