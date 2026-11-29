@@ -1,0 +1,44 @@
+SELECT id, type, time, producer, service, domain, actor, data,
+                correlationid, raw, COALESCE(
+    (SELECT m.slug FROM project_dir_map m WHERE m.work_dir = COALESCE(NULLIF(data->>'working_directory', ''), NULLIF(data->'payload'->>'cwd', ''))),
+    (SELECT p.slug FROM projects p WHERE p.slug = NULLIF(data->>'project', '')),
+    (SELECT a.slug FROM project_alias a WHERE a.alias = lower(NULLIF(data->>'repo', ''))),
+    (SELECT a.slug FROM project_alias a WHERE a.alias = lower(NULLIF(data->>'slug', '')))
+) AS project, CASE
+    WHEN data->'payload' ? 'agent_id'                            THEN 'subagent'
+    WHEN starts_with(producer, 'hermes-agent:')                  THEN 'pm_agent'
+    WHEN actor->>'type' = 'ticket_provider'                      THEN 'ticket_webhook'
+    WHEN producer = 'n8n'
+         OR starts_with(source, 'urn:33god:integration:n8n:')    THEN 'n8n_workflow'
+    WHEN actor->>'type' = 'agent_cli'                            THEN 'agent'
+    WHEN actor->>'type' = 'service'
+         OR starts_with(source, 'urn:33god:service:')
+         OR starts_with(source, 'urn:33god:skill:')              THEN 'service'
+    WHEN actor->>'type' = 'operator'                             THEN 'operator'
+    ELSE 'other'
+END AS class,
+                received_at FROM events WHERE received_at > '2026-11-25T18:48:21+00:00'::timestamptz
+                ORDER BY received_at LIMIT 200;
+
+Limit  (cost=0.42..2048.52 rows=200 width=1246) (actual time=0.056..1.275 rows=200 loops=1)
+  Buffers: shared hit=759 read=4
+  ->  Index Scan using idx_events_received_at on events  (cost=0.42..6062.79 rows=592 width=1246) (actual time=0.054..1.264 rows=200 loops=1)
+        Index Cond: (received_at > '2026-11-25 18:48:21+00'::timestamp with time zone)
+        Buffers: shared hit=759 read=4
+        SubPlan 1
+          ->  Index Scan using project_dir_map_pkey on project_dir_map m  (cost=0.29..8.30 rows=1 width=11) (actual time=0.004..0.004 rows=1 loops=200)
+                Index Cond: (work_dir = COALESCE(NULLIF((events.data ->> 'working_directory'::text), ''::text), NULLIF(((events.data -> 'payload'::text) ->> 'cwd'::text), ''::text)))
+                Buffers: shared hit=598 read=2
+        SubPlan 2
+          ->  Seq Scan on projects p  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                Filter: (slug = NULLIF((events.data ->> 'project'::text), ''::text))
+        SubPlan 3
+          ->  Seq Scan on project_alias a  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                Filter: (alias = lower(NULLIF((events.data ->> 'repo'::text), ''::text)))
+        SubPlan 4
+          ->  Seq Scan on project_alias a_1  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                Filter: (alias = lower(NULLIF((events.data ->> 'slug'::text), ''::text)))
+Planning:
+  Buffers: shared hit=27 read=6
+Planning Time: 0.505 ms
+Execution Time: 1.333 ms

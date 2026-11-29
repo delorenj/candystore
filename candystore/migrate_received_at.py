@@ -26,7 +26,14 @@ def run() -> str:
     conn.autocommit = True
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT pg_advisory_lock(583624, 55)")
+            # A blocking lock SELECT owns a virtual transaction while waiting;
+            # the concurrent index builder can wait on it and deadlock. Refuse
+            # overlap in a completed autocommit statement instead.
+            cur.execute("SELECT pg_try_advisory_lock(583624, 55)")
+            if cur.fetchone() != (True,):
+                raise RuntimeError(
+                    "another migrate:received-at runner is active; retry after it exits"
+                )
             try:
                 cur.execute("SET lock_timeout = '5s'")
                 cur.execute("SET statement_timeout = 0")

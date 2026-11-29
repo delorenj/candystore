@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.0.3, pluggy-1.6.0 -- /home/delorenj/.local/share/mise/installs/python/3.14/bin/python
+cachedir: .pytest_cache
+rootdir: /home/delorenj/.hermes/profiles/candystore-pm/cache/scratch/candys-55-worktree
+configfile: pyproject.toml
+plugins: anyio-4.15.1, platformdirs-4.13.5
+collecting ... collected 4 items
+
+tests/test_received_at_index.py::test_online_index_and_boot_replay PASSED
+tests/test_received_at_index.py::test_online_index_repairs_invalid_interrupted_build PASSED
+tests/test_received_at_index.py::test_overlapping_process_refuses_without_deadlock real CIC writer-wait: overlap refused; first completed; replay valid
+PASSED
+tests/test_received_at_index.py::test_online_index_requires_explicit_target PASSED
+
+============================== 4 passed in 1.93s ===============================

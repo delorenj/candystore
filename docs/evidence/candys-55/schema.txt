@@ -1,0 +1,2 @@
+[test:schema] $ bash tests/migration_test.sh
+migration ok

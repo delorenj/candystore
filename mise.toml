@@ -59,6 +59,10 @@ docker compose -f '{{config_root}}/../33god-platform/compose.yaml' exec -T candy
 description = "Build or recover the events arrival-time index online (explicit DATABASE_URL required)"
 run = "python -m candystore.migrate_received_at"
 
+[tasks."verify:received-at"]
+description = "Disposable PostgreSQL full checks and generated million-row index evidence (heavy)"
+run = "heavy bash '{{config_root}}/docs/evidence/candys-55/verify.sh'"
+
 [tasks."db:check"]
 description = "amcheck every btree index and report collation drift (exit 1 on either)"
 run = "heavy python -m candystore.dbhealth"

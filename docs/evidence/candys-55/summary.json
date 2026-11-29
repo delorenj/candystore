@@ -1,0 +1,55 @@
+{
+  "rows": 1000000,
+  "epoch": "2026-11-20 00:00:00+00:00",
+  "queries": {
+    "before-reconnect": {
+      "execution_ms": 168.172,
+      "hit_buffers": 16831,
+      "read_buffers": 173924,
+      "returned_rows": 200,
+      "fetch_decode_ms": 165.284,
+      "fetch_decoded_json_bytes": 602630
+    },
+    "before-export": {
+      "execution_ms": 206.978,
+      "hit_buffers": 16135,
+      "read_buffers": 173896,
+      "returned_rows": 1000,
+      "fetch_decode_ms": 217.405,
+      "fetch_decoded_json_bytes": 1602058
+    },
+    "after-reconnect": {
+      "execution_ms": 1.279,
+      "hit_buffers": 763,
+      "read_buffers": 0,
+      "returned_rows": 200,
+      "fetch_decode_ms": 7.322,
+      "fetch_decoded_json_bytes": 602630
+    },
+    "after-export": {
+      "execution_ms": 0.567,
+      "hit_buffers": 448,
+      "read_buffers": 0,
+      "returned_rows": 1000,
+      "fetch_decode_ms": 13.382,
+      "fetch_decoded_json_bytes": 1602058
+    }
+  },
+  "fixture": {
+    "rows": 1000000,
+    "data_stored_avg_bytes": "1171.4900000000000000",
+    "raw_stored_avg_bytes": "1552.0423390000000000",
+    "data_json_avg_bytes": "1163.6900000000000000",
+    "raw_json_avg_bytes": "1531.0619920000000000",
+    "min_received_at": "2026-11-20 00:00:00+00:00",
+    "max_received_at": "2026-11-25 18:53:20+00:00",
+    "min_event_time": "2026-11-12 00:00:10+00:00",
+    "backfill_rows": 50000,
+    "distinct_received_at": 250001,
+    "heap_bytes": 1556488192,
+    "total_relation_bytes": 4459683840,
+    "index_bytes": 40607744
+  },
+  "postgres": "PostgreSQL 16.15 (Debian 16.15-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "fixture_seconds": 203.592
+}
