@@ -55,6 +55,10 @@ sed 's/CREATE INDEX IF NOT EXISTS/CREATE INDEX CONCURRENTLY IF NOT EXISTS/' '{{c
 docker compose -f '{{config_root}}/../33god-platform/compose.yaml' exec -T candystore-postgres psql -U candystore -d candystore -v ON_ERROR_STOP=1 -c 'ANALYZE events'
 """
 
+[tasks."migrate:received-at"]
+description = "Build or recover the events arrival-time index online (explicit DATABASE_URL required)"
+run = "python -m candystore.migrate_received_at"
+
 [tasks."db:check"]
 description = "amcheck every btree index and report collation drift (exit 1 on either)"
 run = "heavy python -m candystore.dbhealth"
