@@ -30,3 +30,14 @@ the types present at run time, so a sibling a producer adds later is covered
 without editing the rules. `candystore prune` refuses a family with fewer than
 three literal segments (`bloodbank.agent.*`), so a rule can never widen into
 durable facts such as `llm.usage.recorded`, which stays unruled.
+
+The first family run (manual, 2026-11-29) archived then deleted 487,001 rows:
+398,656 `agent.tool.completed`, 73,430 `system.hook.updated`, 10,714
+`agent.hook.updated`, 4,201 `agent.tool.requested` (one 1.94 GB archive, 487,001
+lines verified, SHA-256 in its manifest). A plain VACUUM then left the table
+files at 44.7 GB with about 9 GB of heap/TOAST free for reuse, so the next
+weeks of ingest fill freed pages instead of growing the volume.
+
+A manual VACUUM in `candystore-postgres` needs `PARALLEL 0`: the container's
+`/dev/shm` is 64 MB and a parallel index vacuum fails with "could not resize
+shared memory segment". Autovacuum is unaffected.
