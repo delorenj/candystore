@@ -438,13 +438,27 @@ def list_events(
     offset = max(0, int(offset))
 
     clause = " AND ".join(where)
+    # The page is selected by id first, and the expensive projection -- actor/
+    # data/raw plus the correlated project/class lookups -- runs only on the
+    # rows that survive LIMIT. Before this, the projection was evaluated for
+    # every row OFFSET skipped, detoasting payloads the page never returns
+    # (measured on the CANDYS-85 fixture: the PROJECT_EXPR subplan looped
+    # 36,000 times to return a 1000-row page at offset 35,000). `id` is the
+    # primary key, so the join reproduces exactly the old query's page: same
+    # filters, same inclusive window, same ORDER BY/LIMIT/OFFSET semantics.
     select_sql = f"""
-    SELECT id, type, time, producer, service, domain, actor, data, correlationid, raw,
+    SELECT e.id, e.type, e.time, e.producer, e.service, e.domain, e.actor, e.data,
+           e.correlationid, e.raw,
            {PROJECT_EXPR} AS project, {PROVENANCE_EXPR} AS class
-    FROM events
-    WHERE {clause}
-    ORDER BY time DESC
-    LIMIT %s OFFSET %s
+    FROM (
+        SELECT id
+        FROM events
+        WHERE {clause}
+        ORDER BY time DESC
+        LIMIT %s OFFSET %s
+    ) page
+    JOIN events e ON e.id = page.id
+    ORDER BY e.time DESC
     """
 
     # Counting through a bounded subquery lets Postgres stop as soon as the cap

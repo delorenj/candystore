@@ -57,8 +57,25 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 class Handler(BaseHTTPRequestHandler):
     server_version = "Candystore/0.1"
 
+    # Set once this request's headers have been flushed. A handler that fails
+    # afterwards must not emit a second response on the same connection.
+    _headers_sent = False
+
+    def end_headers(self) -> None:
+        super().end_headers()
+        self._headers_sent = True
+
     def log_message(self, fmt: str, *args: Any) -> None:
         return
+
+    def _send_error_json(self, status: int, message: str) -> None:
+        """Bounded, leak-free error body: never raises, never double-responds."""
+        if self._headers_sent:
+            return
+        try:
+            self._send_json(status, {"error": message})
+        except Exception:
+            logger.exception("failed to send %s error response", status)
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -197,7 +214,31 @@ class Handler(BaseHTTPRequestHandler):
                 # else still raises, so a real server fault is not disguised.
                 self._send_json(400, {"error": str(exc)})
                 return
-            self._send_json(200, result)
+            except psycopg2.Error as exc:
+                # A canceled statement (the deployed 5s statement_timeout) or
+                # a refused connection is transient pressure, not a caller
+                # mistake: bounded 503, before headers. The message names
+                # nothing internal -- no SQL, DSN or payload text -- and
+                # _send_error_json can never emit a second response.
+                logger.exception("events query failed (db: %s)", type(exc).__name__)
+                self._send_error_json(503, "events query unavailable; retry later")
+                return
+            except Exception:
+                # Preview/enrichment faults (a summarizer choking on one row's
+                # shape) are server bugs, not transient pressure: bounded 500,
+                # before headers, same no-leak rule as the 503 above.
+                logger.exception("events preview failed")
+                self._send_error_json(500, "events response failed")
+                return
+            try:
+                self._send_json(200, result)
+            except Exception:
+                # json.dumps runs inside _send_json before send_response, so a
+                # serialization fault is still answerable with a 500 -- unless
+                # headers already went out (client disconnect during the
+                # write), where a second response would be a protocol bug.
+                logger.exception("events serialization failed")
+                self._send_error_json(500, "events response failed")
             return
 
         if path.startswith("/events/") and path.endswith("/summary"):
