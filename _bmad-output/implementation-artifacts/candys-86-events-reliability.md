@@ -6,8 +6,9 @@ Implementation date: 2026-11-30. Base: `0c11ba3c1fce44ec839045c6c0151098a10dbafc
 Source evidence: `_bmad-output/implementation-artifacts/candys-85-pagination-investigation.md`
 (retained failures, tracebacks, plan loops, repair recommendation).
 
-**Scope kept:** `candystore/main.py`, `candystore/query.py`, one focused test in
-`tests/test_main.py`, this document. `scripts/candys85_repro.py` is untouched and
+**Scope kept:** `candystore/main.py`, `candystore/query.py`, focused tests in
+`tests/test_main.py` and `tests/test_events_reliability.py`, this document.
+`scripts/candys85_repro.py` is untouched and
 used as the acceptance gate unchanged. No Plane mutation, no deployment/restart,
 no collector/report invocation, no live API/DB probe, no client send, no
 credential, no Candybar edit. All execution against owned disposable
@@ -30,16 +31,18 @@ only). No push/merge: parent obtains independent review of the exact candidate.
 - Any other exception from preview/enrichment (e.g. a summarizer fault) →
   bounded JSON **500** `{"error": "events response failed"}`.
 - The 200 send itself is wrapped: `json.dumps` runs inside `_send_json` before
-  `send_response`, so a serialization fault is still answerable with a 500 —
-  unless headers already went out. `Handler.end_headers` sets `_headers_sent`
-  and `_send_error_json` refuses to emit a second response after that point
-  (client disconnect during the body write is logged, not double-responded).
+  `send_response`, so a serialization fault is still answerable with a 500.
+  After review correction R2, `Handler.flush_headers` marks transmission
+  **before** the write attempt. Failure after that point closes the connection
+  without retrying; failure before it clears provably-unsent buffered headers
+  before the fallback. See the raw-wire proofs below.
 
 Focus test `tests/test_main.py::test_http_events_error_boundary`: real handler
-on a wire server, `QueryCanceled`/`OperationalError` → 503, `ValueError` → 500,
+on a wire server, **mocked** `QueryCanceled`/`OperationalError` → 503, `ValueError` → 500,
 `_json_default` fault → 500, each asserting status, exactly one `error` key,
 nonempty <2048-byte body, and no DSN/SQL/payload canary; then an exact healthy
-page (schema/window/total/events) after the faults.
+page (schema/window/total/events) after the faults. Real cancellation proof
+comes from the unchanged gate and the registry-lock regression below.
 
 ## AC2 — deferred projection: same page, no skipped-row projection work
 
@@ -132,9 +135,10 @@ data:
   `candys-86-events-reliability`; parent handles independent
   specification/quality review and any landing. **No push, merge, deployment or
   ticket mutation performed here.**
-- Deployment status, separately: **nothing deployed.** The running candystore
-  app still serves the pre-repair code; no container was restarted and no live
-  read was made. Landing and any deploy verification are distinct follow-ups.
+- Deployment status, separately: **no deployment performed by this worker.**
+  No application container was restarted and no live deployment was inspected;
+  this checkout does not establish the running revision. Landing and any deploy
+  verification are distinct follow-ups.
 - CAND-47 morning-chain acceptance stays with Candybar: the natural healthy
   06:00/06:15/06:30 scheduled-chain report, distribution and mirror evidence
   are NOT closed by these API checks and were not attempted or claimed here.
@@ -178,3 +182,132 @@ Issues encountered (recorded, not hidden as passing checks):
   3 skipped (no test DSN configured, REQUIRE_DB unset).
 - `mise run lint` caught an unsorted import block in the new test; fixed and
   lint is green on the candidate.
+
+## Independent-review correction — R1/R2 on `5cce5fb`
+
+The independent review of exact `5cce5fb100750bc75e9965d0e89e91defda76d41`
+returned **NOT_READY** for AC1. Its report is retained at
+`agents/hermes/pm/runtime/handbacks/candys86-independent-review.md` (ignored,
+profile-owned), with executable evidence under profile scratch
+`candys86-review-20261130a/`. AC2/AC3 independently passed: 282 suite tests,
+13-request gate, leak/recovery mutations, real PG16 TOAST plans and full-response
+filter/count/inclusive-boundary/enrichment comparisons. Those historical
+results are preserved; this correction does **not** change `query.py` or the
+acceptance script. Only the main HTTP boundary, focused tests and this evidence
+change from that reviewed candidate. The original universal-boundary claims
+above were incomplete at `5cce5fb`; they are not claimed as historical passes.
+
+### R1 — include project registry validation in the DB boundary
+
+`known_project_slugs()` ran before the route's try/except; real connect refusal
+or a canceled `projects` lookup escaped without any status line. The route's
+existing boundary now encloses registry validation and subsequent preparation
+as well as `list_feed`, retaining validation order and the same unknown-slug
+400 body/hint. Both project-scoped and unfiltered collectors use the same safe
+503 response. No query or timeout change.
+
+New `tests/test_events_reliability.py::test_project_validation_database_failures`
+runs over the real handler/raw socket and verified disposable PG16 connection:
+
+- Bound, non-listening owned loopback port → real `OperationalError`; project
+  lookup wrapper observes the actual exception. Both unfiltered and project
+  requests have exactly one 503, correct Content-Length, exact safe body,
+  <2048 wire bytes and no DSN/SQL/host markers.
+- Real `LOCK TABLE projects IN ACCESS EXCLUSIVE MODE` plus 100ms statement
+  budget → actual `QueryCanceled`, recorded SQLSTATE **57014** at the registry
+  lookup, and the same safe single 503. The observer records/rethrows actual
+  DB exceptions; it does not synthesize them.
+- After release, **entire response equality** against the pre-fault healthy
+  project page proves identity/order/window/total/schema/enrichment recovery.
+  Unknown project remains 400 with the original hint.
+
+### R2 — distinguish buffered headers from attempted transmission
+
+The old `_headers_sent` flag was set only after `end_headers` returned, missing
+failed writes that had already committed bytes. Buffered 200 headers also
+survived into an otherwise-valid pre-flush 500 fallback.
+
+`Handler.flush_headers` now marks `_transmission_started` **before** delegating
+the buffered header write to stdlib. Once attempted, any send fault closes the
+connection and does not call `send_response` again. Before that point, the
+fallback discards the provably-unsent `_headers_buffer` and creates only its
+500 response. Error-send failure also closes the connection without retry.
+
+Five parameterized tests retain the real handler send implementation, inject
+one controlled fault and read/count actual status lines on a raw socket:
+
+| Fault timing | Raw statuses | `send_response` calls | Result |
+|---|---|---|---|
+| before response creation | `[500]` | `[200, 500]` | safe fallback |
+| buffered 200 headers, before flush | `[500]` | `[200, 500]` | stale buffer cleared |
+| partial header write (status line sent) | `[200]` | `[200]` | abort, no fallback |
+| complete header write then raise | `[200]` | `[200]` | abort, no fallback |
+| body write completes then raises | `[200]` | `[200]` | single intact 200 body |
+
+They also assert closed connection state, no fallback 500 in a potentially
+committed header buffer, exact Content-Length/JSON for safe fallback/body
+control, and no unhandled server exception. These are controlled transport
+seams over a real socket, not claims of deterministic OS send failure timing.
+The previous mocked `QueryCanceled` unit-test comment is corrected; real
+cancellations belong to the gate and registry-lock proof.
+
+### Actual correction checks
+
+All below use explicit profile scratch paths; each disposable container is
+bounded (1 CPU/1536MiB/128 PIDs, 1GiB tmpfs), random 127.0.0.1 DB/HTTP ports,
+and removed with `docker rm -f -v` in `finally`. Suite runner strips inherited
+PG routing and test URLs before imports, quarantines `DATABASE_URL` to
+`.invalid`, verifies `vector` availability, and sets **both** test URLs plus
+`CANDYSTORE_REQUIRE_DB=1` to its owned `candystore_test`.
+
+| Check | Actual result |
+|---|---|
+| New regressions, application source still exact `5cce5fb` | **exit 1: 4 failed, 2 passed** (R1 refusal, R2 pre-flush/partial/full header failures; positive controls pass) |
+| New focused regressions after correction | **exit 0: 6 passed in 3.39s**, including real registry cancellation/recovery |
+| Final full suite `mise exec -- python run_suite.py full` → `python -m pytest tests/ -v` | **exit 0: 288 passed in 32.75s, no skips** |
+| `mise run lint` | **exit 0: All checks passed** |
+| Unchanged `scripts/candys85_repro.py --require-http-errors` | **exit 0: 13 requests, contract_failures=[]** |
+| Reviewer's unchanged `adversarial.py` on corrected source | **exit 0**, R1/R2 diagnostics now correct and all gate-control expectations hold |
+| `git diff --check` | exit 0 |
+
+The unchanged reviewer harness produces a single 503 for both
+refusal shapes and registry cancellation (213 wire bytes each), project success
+200, unknown project/class/lens/limit/short-search400. Pre-response and pre-flush
+faults each yield only500 (200 wire bytes); complete header write then raise
+only200 (148 bytes); post-header body fault only200. Its safe gate control is
+accepted; echoed exception-canary and extra-JSON-field leaks are rejected with
+**7 failures each**. Missing-schema, empty, reversed, wrong-window and
+missing-field recovery mutations are all rejected, each occurring exactly once
+**after four real cancellations**. The new committed partial-header test adds
+coverage beyond that unchanged review harness.
+
+Correction scratch root:
+`/home/delorenj/.hermes/profiles/candystore-pm/cache/scratch/candys86-correction-20261130/`.
+The reviewer script is read unchanged from its original review directory;
+its output is newly captured in this correction directory. Full regression
+failure logs include synthetic local connection details, not production data.
+
+| Receipt | SHA-256 |
+|---|---|
+| `run_suite.py` | `3c1604e6282c9cc435229634c27567d42714ba5071e678ff35f96fbb747f646b` |
+| `red-pytest.log` | `fc93ebc0af95ea9664c652295587a287bf82849067afc0e0d0245d11c21513fe` |
+| `focused-pytest.log` | `b8b193e0942ab23d4f260251c5ef3fea619d628442d6a620ab33cdbb80b1c7e5` |
+| `full-pytest.log` | `1dd6e79d7820435f8d47428472a53227ea22f4f5e55a082ec7a28b47347f22b4` |
+| `full-wrapper.log` | `dd2771f4a702fce55613d2ab28c88d3fb338c5d81c005fa13703811420fab5c1` |
+| `gate.log` | `3614f031deb00e7b0aa9fe850dfdd9f3dfddb4a66667e36310b94c5ca1dbe789` |
+| `lint.log` | `eb2c524c555e0dc20d9b7d4d9916df744a08585f566b1d773add8c73f371d8b4` |
+| `adversarial.log` | `8eebbc74136879daa9bd3a4087938a0475eec1bfe71b3166c2e67af0f519d23c` |
+
+Correction issues: the first lint run caught two lines over100 chars (one
+from indenting the existing provenance error body into the boundary); wrapped
+without changing values, then full suite/lint/gate passed on final source.
+The unrelated BMAD renderer is absent; parent explicitly directed this scoped
+repair under the selected subagent-driven-development workflow, without BMAD
+or tooling changes. No tooling repair was attempted.
+
+Next gate: parent's same independent reviewer rechecks the corrected exact
+candidate. **No push/merge/ticket mutation/deployment/live probe was performed.**
+The earlier unsupported statement about a running pre-repair revision is
+withdrawn: no live deployment was inspected, so only "no deployment performed"
+is evidenced. Candybar/CAND-47 scheduled report/distribution/mirror acceptance
+remains separate and unclaimed.

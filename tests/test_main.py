@@ -148,7 +148,8 @@ def test_http_events_error_boundary(db):
             assert marker not in public.lower()
 
     try:
-        # Real statement cancellation (SQLSTATE 57014's exception class) -> 503.
+        # Mocked QueryCanceled class -> 503; real SQLSTATE 57014 cancellation
+        # is exercised by scripts/candys85_repro.py and the registry-lock test.
         with patch.object(main_mod, "list_feed", raise_it(psycopg2.errors.QueryCanceled(canary))):
             check(503)
 
