@@ -101,6 +101,87 @@ def test_http_search(db, sample_event):
         thread.join(timeout=3)
 
 
+def test_http_events_error_boundary(db):
+    """CANDYS-86: /events answers DB faults with 503 and preview/serialization
+    faults with 500 -- bounded JSON, before headers, no internals, no second
+    response -- and the next healthy request is unaffected."""
+    from unittest.mock import patch
+
+    import psycopg2
+
+    import candystore.main as main_mod
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+
+    canary = (
+        "postgresql://candys86:***@db.invalid/secret_dsn "
+        "SELECT candys86_secret FROM events candys86_sensitive_payload"
+    )
+    markers = (
+        "postgresql://",
+        "postgres://",
+        "select ",
+        "candys86_secret",
+        "candys86_sensitive_payload",
+    )
+    path = "/events?from=2026-01-01T00:00:00Z"
+
+    def raise_it(exc):
+        def fail(*_args, **_kwargs):
+            raise exc
+
+        return fail
+
+    def check(expected):
+        status, body = request(host, port, "GET", path)
+        assert status == expected
+        assert isinstance(body, dict)
+        # Exactly one bounded error field -- no extra keys carrying metadata.
+        assert set(body) == {"error"}
+        assert isinstance(body["error"], str) and body["error"]
+        public = json.dumps(body)
+        assert len(public) < 2048
+        for marker in markers:
+            assert marker not in public.lower()
+
+    try:
+        # Mocked QueryCanceled class -> 503; real SQLSTATE 57014 cancellation
+        # is exercised by scripts/candys85_repro.py and the registry-lock test.
+        with patch.object(main_mod, "list_feed", raise_it(psycopg2.errors.QueryCanceled(canary))):
+            check(503)
+
+        # Connect refusal -> 503.
+        with patch.object(main_mod, "list_feed", raise_it(psycopg2.OperationalError(canary))):
+            check(503)
+
+        # Unexpected preview/enrichment fault -> 500.
+        with patch.object(main_mod, "list_feed", raise_it(ValueError(canary))):
+            check(500)
+
+        # Serialization fault (raised by _json_default before headers) -> 500,
+        # and the fallback body must serialize without touching the patched
+        # default (a plain dict never calls it).
+        with (
+            patch.object(main_mod, "list_feed", lambda **_kwargs: {"events": [object()]}),
+            patch.object(main_mod, "_json_default", raise_it(ValueError(canary))),
+        ):
+            check(500)
+
+        # A faulted request must not poison the next one: same identity/schema
+        # assertions as any healthy page.
+        status, body = request(host, port, "GET", path)
+        assert status == 200
+        assert body["events"] == []
+        assert body["window"] == {"from": "2026-01-01T00:00:00Z", "to": None}
+        assert body["total"] is None
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
 def request(host: str, port: int, method: str, path: str, payload: dict | None = None):
     conn = http.client.HTTPConnection(host, port, timeout=5)
     body = json.dumps(payload).encode("utf-8") if payload is not None else None

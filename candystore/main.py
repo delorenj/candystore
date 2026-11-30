@@ -57,8 +57,31 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 class Handler(BaseHTTPRequestHandler):
     server_version = "Candystore/0.1"
 
+    # A failed write may already have sent bytes. Once header transmission is
+    # attempted, abort instead of trying another response on this connection.
+    _transmission_started = False
+
+    def flush_headers(self) -> None:
+        if getattr(self, "_headers_buffer", None):
+            self._transmission_started = True
+        super().flush_headers()
+
     def log_message(self, fmt: str, *args: Any) -> None:
         return
+
+    def _send_error_json(self, status: int, message: str) -> None:
+        """Fallback only while buffered headers are provably unsent."""
+        if self._transmission_started:
+            self.close_connection = True
+            return
+        # send_response/send_header can fail with an unsent success response
+        # still buffered. Never prepend those headers to the error response.
+        self._headers_buffer = []
+        try:
+            self._send_json(status, {"error": message})
+        except Exception:
+            self.close_connection = True
+            logger.exception("failed to send %s error response", status)
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -118,57 +141,60 @@ class Handler(BaseHTTPRequestHandler):
             # rather than a silently empty feed. "no events yet" and "no such
             # project" are different answers and only one of them is the
             # caller's mistake.
-            project = _first(qs, "project")
-            if project and project not in known_project_slugs():
-                self._send_json(
-                    400,
-                    {
-                        "error": f"unknown project slug {project!r}",
-                        "hint": "GET /projects lists the registry; run "
-                        "`mise run project:sync` after registering a new one",
-                    },
-                )
-                return
-            # Same treatment as `project`: an unknown class is the caller's
-            # typo, and answering it with an empty feed would look like "no
-            # such traffic" instead of "no such class".
-            provenance = _first(qs, "class")
-            unknown = [
-                value.strip()
-                for value in (provenance or "").split(",")
-                if value.strip() and value.strip() not in PROVENANCE_CLASSES
-            ]
-            if unknown:
-                self._send_json(
-                    400,
-                    {
-                        "error": f"unknown provenance class {', '.join(repr(u) for u in unknown)}",
-                        "valid": sorted(PROVENANCE_CLASSES),
-                    },
-                )
-                return
-            lens = _first(qs, "lens")
-            bad_lenses = [
-                value.strip()
-                for value in (lens or "").split(",")
-                if value.strip() and value.strip() not in LENSES
-            ]
-            if bad_lenses:
-                self._send_json(
-                    400,
-                    {
-                        "error": f"unknown lens {', '.join(repr(b) for b in bad_lenses)}",
-                        "valid": sorted(LENSES),
-                    },
-                )
-                return
-            from_time, to_time = applied_window(
-                parse_time_bound(_first(qs, "from")),
-                parse_time_bound(_first(qs, "to")),
-                correlationid=correlationid,
-                q=q,
-            )
             try:
+                # Registry validation is a DB read too: protect it with the
+                # same failure boundary as the page query.
+                project = _first(qs, "project")
+                if project and project not in known_project_slugs():
+                    self._send_json(
+                        400,
+                        {
+                            "error": f"unknown project slug {project!r}",
+                            "hint": "GET /projects lists the registry; run "
+                            "`mise run project:sync` after registering a new one",
+                        },
+                    )
+                    return
+                # Same treatment as `project`: an unknown class is the caller's
+                # typo, and answering it with an empty feed would look like "no
+                # such traffic" instead of "no such class".
+                provenance = _first(qs, "class")
+                unknown = [
+                    value.strip()
+                    for value in (provenance or "").split(",")
+                    if value.strip() and value.strip() not in PROVENANCE_CLASSES
+                ]
+                if unknown:
+                    self._send_json(
+                        400,
+                        {
+                            "error": "unknown provenance class "
+                            f"{', '.join(repr(u) for u in unknown)}",
+                            "valid": sorted(PROVENANCE_CLASSES),
+                        },
+                    )
+                    return
+                lens = _first(qs, "lens")
+                bad_lenses = [
+                    value.strip()
+                    for value in (lens or "").split(",")
+                    if value.strip() and value.strip() not in LENSES
+                ]
+                if bad_lenses:
+                    self._send_json(
+                        400,
+                        {
+                            "error": f"unknown lens {', '.join(repr(b) for b in bad_lenses)}",
+                            "valid": sorted(LENSES),
+                        },
+                    )
+                    return
+                from_time, to_time = applied_window(
+                    parse_time_bound(_first(qs, "from")),
+                    parse_time_bound(_first(qs, "to")),
+                    correlationid=correlationid,
+                    q=q,
+                )
                 result = list_feed(
                     # `tools=0` hides tool ROWS by folding them; it never
                     # removes them from the counts (query.list_feed).
@@ -197,7 +223,31 @@ class Handler(BaseHTTPRequestHandler):
                 # else still raises, so a real server fault is not disguised.
                 self._send_json(400, {"error": str(exc)})
                 return
-            self._send_json(200, result)
+            except psycopg2.Error as exc:
+                # A canceled statement (the deployed 5s statement_timeout) or
+                # a refused connection is transient pressure, not a caller
+                # mistake: bounded 503, before headers. The message names
+                # nothing internal -- no SQL, DSN or payload text -- and
+                # _send_error_json can never emit a second response.
+                logger.exception("events query failed (db: %s)", type(exc).__name__)
+                self._send_error_json(503, "events query unavailable; retry later")
+                return
+            except Exception:
+                # Preview/enrichment faults (a summarizer choking on one row's
+                # shape) are server bugs, not transient pressure: bounded 500,
+                # before headers, same no-leak rule as the 503 above.
+                logger.exception("events preview failed")
+                self._send_error_json(500, "events response failed")
+                return
+            try:
+                self._send_json(200, result)
+            except Exception:
+                # json.dumps runs inside _send_json before send_response, so a
+                # serialization fault is still answerable with a 500 -- unless
+                # headers already went out (client disconnect during the
+                # write), where a second response would be a protocol bug.
+                logger.exception("events serialization failed")
+                self._send_error_json(500, "events response failed")
             return
 
         if path.startswith("/events/") and path.endswith("/summary"):
