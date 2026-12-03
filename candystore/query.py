@@ -755,26 +755,81 @@ def session_summary(correlationid: str, events: list[dict[str, Any]]) -> dict[st
     }
 
 
+def _project_buckets_sql(slice_expr: str | None) -> str:
+    """Count events per resolved project, optionally per time slice.
+
+    The naive form -- `GROUP BY PROJECT_LABEL_EXPR` -- runs the four correlated
+    registry lookups (and detoasts the ~1.7 KB `data` document five times) on
+    EVERY row in the window. Measured on 2026-11-29 (441,562 rows) that is well
+    over the 5 s interactive statement_timeout, so /summary/heatmap and
+    /summary/by-project dropped the connection on exactly the busy days a
+    report needs them for.
+
+    Project resolution is a pure function of four small keys (work dir,
+    `data.project`, `data.repo`, `data.slug`), and a day has ~1.2k distinct
+    key tuples. So: group the raw rows by (slice, keys) first -- one
+    `jsonb_to_record` pass that reads `data` once per row -- then resolve the
+    project once per DISTINCT tuple, then fold tuples into buckets. The keys
+    are the same expressions PROJECT_EXPR reads (WORK_DIR_EXPR et al.);
+    `test_project_buckets_match_row_level_resolution` proves the two agree.
+    Result columns: [slice,] bucket, count. Params: from, to.
+    """
+    slice_select = f"{slice_expr} AS slice," if slice_expr else ""
+    slice_ref = "slice, " if slice_expr else ""
+    key_count = 5 if slice_expr else 4
+    inner_group = ", ".join(str(i) for i in range(1, key_count + 1))
+    outer_group = "slice, bucket" if slice_expr else "bucket"
+    return f"""
+    SELECT {slice_ref}COALESCE(
+        (SELECT m.slug FROM project_dir_map m WHERE m.work_dir = k.work_dir),
+        (SELECT p.slug FROM projects p WHERE p.slug = k.project),
+        (SELECT a.slug FROM project_alias a WHERE a.alias = k.repo),
+        (SELECT a.slug FROM project_alias a WHERE a.alias = k.slug),
+        '{UNRESOLVED_PROJECT}'
+    ) AS bucket, SUM(k.n)::bigint AS count
+    FROM (
+        SELECT {slice_select}
+            COALESCE(NULLIF(d.working_directory, ''), NULLIF(d.payload->>'cwd', '')) AS work_dir,
+            NULLIF(d.project, '') AS project,
+            lower(NULLIF(d.repo, '')) AS repo,
+            lower(NULLIF(d.slug, '')) AS slug,
+            COUNT(*) AS n
+        FROM events e
+        CROSS JOIN LATERAL jsonb_to_record(
+            CASE WHEN jsonb_typeof(e.data) = 'object' THEN e.data ELSE '{{}}'::jsonb END
+        ) AS d(working_directory text, payload jsonb, project text, repo text, slug text)
+        WHERE e.time >= %s AND e.time <= %s
+        GROUP BY {inner_group}
+    ) k
+    GROUP BY {outer_group}
+    """
+
+
 def heatmap(
     group_by: str = "project",
     from_time: str | None = None,
     to_time: str | None = None,
 ) -> list[dict[str, Any]]:
-    group_col = {
-        "project": PROJECT_LABEL_EXPR,
-        "cli": "COALESCE(actor->>'cli', 'unknown')",
-        "domain": "domain",
-    }.get(group_by, "domain")
-
-    sql = f"""
-    SELECT DATE_TRUNC('hour', time) AS hour, {group_col} AS bucket, COUNT(*) AS count
-    FROM events
-    WHERE time >= %s AND time <= %s
-    GROUP BY hour, bucket
-    ORDER BY hour DESC, count DESC
-    """
+    window = (from_time or "1970-01-01", to_time or "2099-01-01")
+    if group_by == "project":
+        sql = (
+            _project_buckets_sql("DATE_TRUNC('hour', e.time)")
+            + " ORDER BY slice DESC, count DESC"
+        )
+    else:
+        group_col = {
+            "cli": "COALESCE(actor->>'cli', 'unknown')",
+            "domain": "domain",
+        }.get(group_by, "domain")
+        sql = f"""
+        SELECT DATE_TRUNC('hour', time) AS hour, {group_col} AS bucket, COUNT(*) AS count
+        FROM events
+        WHERE time >= %s AND time <= %s
+        GROUP BY hour, bucket
+        ORDER BY hour DESC, count DESC
+        """
     with cursor() as cur:
-        cur.execute(sql, (from_time or "1970-01-01", to_time or "2099-01-01"))
+        cur.execute(sql, window)
         rows = cur.fetchall()
 
     return [
@@ -1021,13 +1076,7 @@ def known_project_slugs() -> set[str]:
 
 
 def by_project(from_time: str | None = None, to_time: str | None = None) -> list[dict[str, Any]]:
-    sql = f"""
-    SELECT {PROJECT_LABEL_EXPR} AS project, COUNT(*) AS count
-    FROM events
-    WHERE time >= %s AND time <= %s
-    GROUP BY project
-    ORDER BY count DESC, project ASC
-    """
+    sql = _project_buckets_sql(None) + " ORDER BY count DESC, bucket ASC"
     with cursor() as cur:
         cur.execute(sql, (from_time or "1970-01-01", to_time or "2099-01-01"))
         rows = cur.fetchall()

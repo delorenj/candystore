@@ -5,6 +5,7 @@ import logging
 import mimetypes
 import os
 import sys
+from collections.abc import Callable
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -382,44 +383,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, list_classes(window_hours=hours))
             return
 
-        if path == "/summary/heatmap":
+        if path.startswith("/summary/") and path in SUMMARY_ROUTES:
             qs = parse_qs(parsed.query)
-            group = _first(qs, "group") or "project"
-            self._send_json(
-                200,
-                {
-                    "buckets": heatmap(
-                        group_by=group,
-                        from_time=_first(qs, "from"),
-                        to_time=_first(qs, "to"),
-                    ),
-                    "group_by": group,
-                },
-            )
-            return
-
-        if path == "/summary/daily":
-            qs = parse_qs(parsed.query)
-            self._send_json(
-                200,
-                {"days": daily(from_time=_first(qs, "from"), to_time=_first(qs, "to"))},
-            )
-            return
-
-        if path == "/summary/by-cli":
-            qs = parse_qs(parsed.query)
-            self._send_json(
-                200,
-                {"items": by_cli(from_time=_first(qs, "from"), to_time=_first(qs, "to"))},
-            )
-            return
-
-        if path == "/summary/by-project":
-            qs = parse_qs(parsed.query)
-            self._send_json(
-                200,
-                {"items": by_project(from_time=_first(qs, "from"), to_time=_first(qs, "to"))},
-            )
+            self._send_summary(path, qs)
             return
 
         if self._serve_static(path):
@@ -467,6 +433,36 @@ class Handler(BaseHTTPRequestHandler):
         record_dead_letter(raw, reason=reason, topic=topic, error=str(exc))
         logger.warning("DROP event on %s (%s): %s", topic, reason, exc)
         self._send_json(200, {"status": "DROP", "error": str(exc)})
+
+    def _send_summary(self, path: str, qs: dict[str, list[str]]) -> None:
+        """Serve a /summary/* aggregate behind the CANDYS-86 failure boundary.
+
+        These are whole-window scans, so a busy day can hit the interactive
+        statement_timeout. That used to escape the handler and drop the
+        connection with no response (clients saw "Remote end closed
+        connection"). Now: a canceled statement or refused connection is a
+        bounded 503 and any other fault a bounded 500, both before headers and
+        without SQL/DSN text; a bad timestamp is the caller's 400.
+        """
+        try:
+            body = SUMMARY_ROUTES[path](qs)
+        except psycopg2.DataError as exc:
+            logger.warning("summary %s rejected input (db: %s)", path, type(exc).__name__)
+            self._send_error_json(400, "invalid summary window")
+            return
+        except psycopg2.Error as exc:
+            logger.exception("summary %s query failed (db: %s)", path, type(exc).__name__)
+            self._send_error_json(503, "summary query unavailable; retry later")
+            return
+        except Exception:
+            logger.exception("summary %s failed", path)
+            self._send_error_json(500, "summary response failed")
+            return
+        try:
+            self._send_json(200, body)
+        except Exception:
+            logger.exception("summary %s serialization failed", path)
+            self._send_error_json(500, "summary response failed")
 
     def _send_json(self, status: int, body: object) -> None:
         payload = json.dumps(body, default=_json_default).encode("utf-8")
@@ -565,6 +561,31 @@ _WINDOW_HOURS = {"1h": 1, "24h": 24, "7d": 24 * 7, "30d": 24 * 30}
 # value parses to [""] rather than being absent, and someone writing it by hand
 # means yes -- so a bare flag is true.
 _TRUTHY = frozenset({"", "1", "true", "yes", "on"})
+
+
+def _summary_heatmap(qs: dict[str, list[str]]) -> dict[str, Any]:
+    group = _first(qs, "group") or "project"
+    return {
+        "buckets": heatmap(group_by=group, from_time=_first(qs, "from"), to_time=_first(qs, "to")),
+        "group_by": group,
+    }
+
+
+# Every /summary/* route, one table: adding a route here puts it behind
+# Handler._send_summary's failure boundary, so no aggregate can be added that
+# drops the connection on a statement timeout.
+SUMMARY_ROUTES: dict[str, Callable[[dict[str, list[str]]], dict[str, Any]]] = {
+    "/summary/heatmap": _summary_heatmap,
+    "/summary/daily": lambda qs: {
+        "days": daily(from_time=_first(qs, "from"), to_time=_first(qs, "to"))
+    },
+    "/summary/by-cli": lambda qs: {
+        "items": by_cli(from_time=_first(qs, "from"), to_time=_first(qs, "to"))
+    },
+    "/summary/by-project": lambda qs: {
+        "items": by_project(from_time=_first(qs, "from"), to_time=_first(qs, "to"))
+    },
+}
 
 
 def _flag(qs: dict[str, list[str]], key: str) -> bool:
