@@ -14,7 +14,7 @@ import pytest
 
 from candystore import main
 from candystore.db import cursor, insert_event
-from candystore.query import PROJECT_LABEL_EXPR, by_project, heatmap
+from candystore.query import PROJECT_LABEL_EXPR, _iso, by_project, heatmap
 from candystore.summarize import UNRESOLVED_PROJECT
 from tests.test_events_reliability import json_response, raw_get, statuses, wire_server
 
@@ -69,7 +69,7 @@ def test_project_buckets_match_row_level_resolution(db, project_map, sample_even
             "WHERE time >= %s AND time <= %s GROUP BY 1, 2",
             DAY,
         )
-        expected = {(row[0].isoformat(), row[1]): row[2] for row in cur.fetchall()}
+        expected = {(_iso(row[0]), row[1]): row[2] for row in cur.fetchall()}
         cur.execute(
             f"SELECT {PROJECT_LABEL_EXPR}, COUNT(*) FROM events "
             "WHERE time >= %s AND time <= %s GROUP BY 1",
@@ -83,7 +83,7 @@ def test_project_buckets_match_row_level_resolution(db, project_map, sample_even
     for row in rows:
         got[(row["hour"], row["bucket"])] = row["count"]
         assert row["project"] == row["bucket"]
-    assert {(h.replace("Z", "+00:00"), b): c for (h, b), c in got.items()} == expected
+    assert got == expected
     # Ordered newest hour first, biggest bucket first within an hour.
     assert [r["hour"] for r in rows] == sorted((r["hour"] for r in rows), reverse=True)
 
@@ -172,3 +172,12 @@ def test_summary_unexpected_fault_is_a_500(monkeypatch):
         raw = raw_get(server, "/summary/daily")
     assert json.loads(raw.partition(b"\r\n\r\n")[2]) == {"error": "summary response failed"}
     assert statuses(raw) == [500] and b"secret" not in raw
+
+
+def test_non_uuid_event_id_is_a_404_not_a_dropped_connection(db):
+    """/events/<id>[/raw|/summary] with an id that is not a UUID answered by
+    dropping the connection (InvalidTextRepresentation escaped the handler)."""
+    with wire_server() as server:
+        for suffix in ("", "/raw", "/summary"):
+            raw = raw_get(server, f"/events/local-2f77aa3f{suffix}")
+            assert statuses(raw) == [404], suffix

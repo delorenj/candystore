@@ -505,6 +505,11 @@ def list_events(
 
 
 def get_event_record(event_id: str) -> dict[str, Any] | None:
+    # A non-UUID id (clients do send `local-<hash>`) can never match a uuid
+    # primary key; Postgres would raise InvalidTextRepresentation and the
+    # handler would drop the connection instead of answering 404.
+    if _as_uuid(event_id) is None:
+        return None
     sql = f"""
     SELECT id, type, time, producer, service, domain, actor, data, correlationid, raw,
            {PROJECT_EXPR} AS project, {PROVENANCE_EXPR} AS class
@@ -642,6 +647,8 @@ def get_event_with_project(event_id: str) -> tuple[dict[str, Any], str | None] |
     /events/<id>/summary needs both: the envelope to summarize, and the slug so
     its `project` agrees with the one /events reported for the same row.
     """
+    if _as_uuid(event_id) is None:
+        return None
     with cursor() as cur:
         cur.execute(
             f"SELECT raw, {PROJECT_EXPR}, correlationid, type FROM events WHERE id = %s",
@@ -660,6 +667,8 @@ def get_event_with_project(event_id: str) -> tuple[dict[str, Any], str | None] |
 
 
 def get_event(event_id: str) -> dict[str, Any] | None:
+    if _as_uuid(event_id) is None:
+        return None
     with cursor() as cur:
         cur.execute("SELECT raw FROM events WHERE id = %s", (event_id,))
         row = cur.fetchone()
