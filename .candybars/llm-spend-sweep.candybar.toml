@@ -1,0 +1,12 @@
+[candybar]
+name = "llm-spend-sweep"
+description = "Fold new llm.usage.recorded events into the spend read model: per-request facts, root tasks, story points and per-strategy stats (see .candybars/llm-spend-sweep/README.md)"
+schedule = "17 * * * *"
+timezone = "America/New_York"
+enabled = true
+
+[candybar.runner]
+kind = "exec"
+argv = ["./.candybars/llm-spend-sweep/run.sh"]
+timeout_s = 900
+on_failure = ["ntfy-alert", "--title", "llm-spend-sweep", "CandyStore LLM spend sweep failed; see candybar history llm-spend-sweep"]

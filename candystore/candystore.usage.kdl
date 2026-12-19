@@ -29,3 +29,66 @@ cmd context help="Recover work across agent CLIs" {
         }
     }
 }
+cmd spend help="LLM spend per root task, story-point value and routing strategy" {
+    cmd sweep help="Fold new llm.usage.recorded events into the spend tables (hourly Candybar llm-spend-sweep)" {
+        flag --since help="Re-read from this ISO time or duration instead of the watermark" {
+            arg <SINCE>
+        }
+        flag --max-plane-lookups help="Plane lookups per run; default 300" {
+            arg <COUNT>
+        }
+        flag --reresolve help="Re-run the root ladder for sessions already rooted"
+    }
+    cmd root help="One root task's subtree: roles, routes, strategies, sessions" {
+        arg <REF> help="Ticket key (AAI-123) or session:<id>; any ticket in the tree"
+        flag --json help="Output JSON"
+        flag --direct help="Query the database instead of the API"
+        flag --base-url help="CandyStore API base URL" {
+            arg <URL>
+        }
+    }
+    cmd top help="Top spenders in a window" {
+        flag --since help="ISO date/time or duration; default 7d" {
+            arg <SINCE>
+        }
+        flag --by help="Group by root, strategy, route or role; default root" {
+            arg <DIMENSION>
+        }
+        flag --limit help="Rows, 1-500; default 20" {
+            arg <COUNT>
+        }
+        flag --sort help="cost, tokens or requests; default cost" {
+            arg <ORDER>
+        }
+        flag --json help="Output JSON"
+        flag --direct help="Query the database instead of the API"
+        flag --base-url help="CandyStore API base URL" {
+            arg <URL>
+        }
+    }
+    cmd strategy help="Per routing-strategy stats: requests, cost, tokens, latency, value points" {
+        flag --since help="ISO date/time or duration; default 7d" {
+            arg <SINCE>
+        }
+        flag --json help="Output JSON"
+        flag --direct help="Query the database instead of the API"
+        flag --base-url help="CandyStore API base URL" {
+            arg <URL>
+        }
+    }
+    cmd value help="Story-point value of a root task" {
+        cmd set help="Record a value as an immutable bloodbank.llm.task.annotated fact" {
+            arg <ROOT_REF> help="Ticket key (AAI-123) or session:<id>"
+            arg <VALUE> help="The number; fib values are 1 2 3 5 8 13 21 34 55 89"
+            flag --kind help="fib, points or complexity; default fib" {
+                arg <KIND>
+            }
+            flag --by help="jarad, human:<name> or agent:<id>" required=#true {
+                arg <WHO>
+            }
+            flag "-m --basis" help="Why this value" {
+                arg <TEXT>
+            }
+        }
+    }
+}

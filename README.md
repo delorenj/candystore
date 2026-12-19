@@ -74,6 +74,45 @@ initdb'd on musl (postgres:16-alpine) and moved to glibc
 pinned to `pg16-bookworm` so a pull can never change the C library under the
 data dir.
 
+## LLM spend
+
+What did a task cost, and which routing strategy spent it best? A read model
+over `bloodbank.llm.usage.recorded`, built by a sweep so the 55 GB `events`
+table is never scanned by a report (`migrations/013_llm_spend.sql`,
+`candystore/spend.py`, `candystore/spend_report.py`):
+
+- `llm_spend_fact`: one row per request (`usage_id`), with the strategy, role,
+  route, tokens, USD cost and its basis (`upstream_reported`, `derived_quota` =
+  `billed_quota / 500000 / group_ratio`, `subscription` = null, `free` = 0) and
+  its root task. The optional `routing`, `task` and `cost` objects of the event
+  are used when present and derived from `attribution` when not.
+- `llm_root` / `llm_session_root`: the root task of a session, found by the
+  ladder: the request's `task.ref`, the first turn's prompt head or git branch,
+  lineage (parent session or invocation), the Plane parent walk (`px task get`,
+  cached in `llm_ticket_cache`), else `session:<root session id>`. The ticket
+  regex and `ticket_ref` follow the atom `llm.spend.attribution`
+  (`candystore/spend_attribution.py`; `features.toml [atoms]`).
+- `task_value` / view `task_value_latest`: the story point of a root. A human
+  value beats an agent value beats the Plane t-shirt size (XS 1, S 2, M 3, L 5,
+  XL 8); newest wins within a source. `candystore spend value set AAI-123 5
+  --by jarad -m why` emits the immutable `bloodbank.llm.task.annotated` fact; the
+  sweep projects it.
+
+```bash
+candystore spend sweep [--since 7d]          # Candybar llm-spend-sweep runs it hourly (minute 17)
+candystore spend top --since 7d --by root    # root | strategy | route | role
+candystore spend root AAI-123 [--json]       # one root's roles, routes, strategies, sessions
+candystore spend strategy --since 7d --json  # the gateway strategy sweep's input
+candystore spend value set AAI-123 5 --by jarad -m "two services and a migration"
+```
+
+Reads go to the API (`--direct` queries the database). The incremental sweep
+reads usage events from 72 hours before its watermark; an event that arrives
+later than that by event time (a backfill after an outage) needs
+`candystore spend sweep --since <window>`. A pass that fails leaves the
+watermark where it was. Facts without a session have no root. The sweep's
+desk is `.candybars/llm-spend-sweep/`.
+
 ## API
 
 - `GET /healthz`
@@ -91,6 +130,9 @@ data dir.
 - `GET /summary/daily`
 - `GET /summary/by-cli`
 - `GET /summary/by-project`
+- `GET /spend/strategy?since=7d`
+- `GET /spend/top?since=7d&by=root|strategy|route|role&limit=20&sort=cost|tokens|requests`
+- `GET /spend/root/:ref`
 
 ## Development
 

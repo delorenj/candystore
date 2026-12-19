@@ -69,6 +69,14 @@ events between two databases.
   hooks share this command through Bloodbank's `candystore-context` handler.
   See `docs/context-handoff.md` for coverage and deployment details.
 
+- LLM spend per root task and per routing strategy: `candystore spend top --since 7d
+  --by root`, `spend root <ref>`, `spend strategy --since 7d --json`, and
+  `candystore spend value set <ref> <fib> --by agent:<id> -m <why>` to state a
+  task's story point (an immutable `bloodbank.llm.task.annotated` fact). The
+  hourly Candybar `llm-spend-sweep` keeps the read model current; the README's
+  "LLM spend" section has the model, the root ladder and the backfill caveat.
+  Reports read `llm_spend_fact`, never `events`, so keep it that way.
+
 - When switching between agents, a CandyStore query can return a list of every top-level (orchestrator) agent action instead of the full session history. When it finds an action of interest, it can dive deeper and query all subagents and/or tool calls bound by a parent action.
 
 - Heat maps can be generated across multiple dimensions like project activity, agent clis, topic, etc.

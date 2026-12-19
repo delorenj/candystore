@@ -15,7 +15,7 @@ from uuid import UUID
 
 import psycopg2
 
-from candystore import stats
+from candystore import spend_report, stats
 from candystore.context import ContextError, latest_context
 from candystore.db import check_connection, init_schema_with_deadline, record_dead_letter
 from candystore.ingest import handle_event, known_event_routes, subscribe_response
@@ -357,6 +357,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": str(exc)})
             return
 
+        if path in ("/spend/strategy", "/spend/top") or path.startswith("/spend/root/"):
+            self._send_spend(path, parse_qs(parsed.query))
+            return
+
         if path == "/lenses":
             qs = parse_qs(parsed.query)
             window = _first(qs, "window") or "24h"
@@ -463,6 +467,28 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             logger.exception("summary %s serialization failed", path)
             self._send_error_json(500, "summary response failed")
+
+    def _send_spend(self, path: str, qs: dict[str, list[str]]) -> None:
+        """Serve a read-only /spend/* report behind the same failure boundary as
+        /summary/*: bounded 400/503/500 JSON, never a dropped connection."""
+        try:
+            status, body = spend_report.route(path, qs)
+        except ValueError as exc:
+            self._send_error_json(400, str(exc))
+            return
+        except psycopg2.Error as exc:
+            logger.exception("spend %s query failed (db: %s)", path, type(exc).__name__)
+            self._send_error_json(503, "spend query unavailable; retry later")
+            return
+        except Exception:
+            logger.exception("spend %s failed", path)
+            self._send_error_json(500, "spend response failed")
+            return
+        try:
+            self._send_json(status, body)
+        except Exception:
+            logger.exception("spend %s serialization failed", path)
+            self._send_error_json(500, "spend response failed")
 
     def _send_json(self, status: int, body: object) -> None:
         payload = json.dumps(body, default=_json_default).encode("utf-8")

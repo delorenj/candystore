@@ -185,7 +185,66 @@ def parser() -> argparse.ArgumentParser:
     prune.add_argument("--dry-run", action="store_true", help="count eligible rows only")
     restore = commands.add_parser("restore", help="re-insert events from a prune archive")
     restore.add_argument("archive", type=Path, help="events-*.jsonl.gz written by prune")
+    _spend_parser(commands)
     return root
+
+
+def _spend_parser(commands) -> None:
+    """`candystore spend`: LLM spend per root task, value and routing strategy."""
+    spend = commands.add_parser(
+        "spend", help="LLM spend per root task, story-point value and routing strategy"
+    )
+    sub = spend.add_subparsers(dest="spend_command", required=True)
+
+    def reads(p) -> None:
+        p.add_argument("--json", action="store_true", help="JSON instead of a table")
+        p.add_argument(
+            "--direct", action="store_true",
+            help="query the database instead of the API (needs DATABASE_URL reach)",
+        )
+        p.add_argument(
+            "--base-url",
+            default=os.environ.get("CANDYSTORE_URL") or DEFAULT_URL,
+            help="Candystore API base; defaults to $CANDYSTORE_URL, then the 8683 port contract",
+        )
+
+    sweep = sub.add_parser(
+        "sweep", help="fold new bloodbank.llm.usage.recorded events into the spend tables"
+    )
+    sweep.add_argument(
+        "--since", help="re-read from this time (ISO or 7d) instead of the watermark"
+    )
+    sweep.add_argument("--max-plane-lookups", type=int, default=300, help="Plane lookups per run")
+    sweep.add_argument(
+        "--reresolve", action="store_true",
+        help="re-run the root ladder for sessions already rooted",
+    )
+    root = sub.add_parser(
+        "root", help="one root task's subtree: roles, routes, strategies, sessions"
+    )
+    root.add_argument("ref", help="ticket key (AAI-123) or session:<id>; any ticket in the tree")
+    reads(root)
+    top = sub.add_parser("top", help="top spenders in a window")
+    top.add_argument("--since", default="7d", help="ISO date/time or duration (default 7d)")
+    top.add_argument("--by", choices=("root", "strategy", "route", "role"), default="root")
+    top.add_argument("--limit", type=int, default=20)
+    top.add_argument("--sort", choices=("cost", "tokens", "requests"), default="cost")
+    reads(top)
+    strategy = sub.add_parser(
+        "strategy", help="per routing-strategy stats (the gateway strategy sweep's input)"
+    )
+    strategy.add_argument("--since", default="7d", help="ISO date/time or duration (default 7d)")
+    reads(strategy)
+    value = sub.add_parser("value", help="story-point value of a root task")
+    value_sub = value.add_subparsers(dest="value_command", required=True)
+    vset = value_sub.add_parser(
+        "set", help="record a value as an immutable bloodbank.llm.task.annotated fact"
+    )
+    vset.add_argument("root_ref", help="ticket key (AAI-123) or session:<id>")
+    vset.add_argument("value", help="the number; fib values must be 1 2 3 5 8 13 21 34 55 89")
+    vset.add_argument("--kind", choices=("fib", "points", "complexity"), default="fib")
+    vset.add_argument("--by", required=True, help="jarad | human:<name> | agent:<id>")
+    vset.add_argument("-m", "--basis", help="why this value")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -205,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
 
         return serve()
     args = command_parser.parse_args(argv)
+    if args.command == "spend":
+        return _spend(args)
     if args.command in ("prune", "restore"):
         from candystore import retention
 
@@ -256,6 +317,64 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
     print(json.dumps(response, ensure_ascii=False) if args.json else render_context(response))
+    return 0
+
+
+def _spend(args) -> int:
+    import psycopg2
+
+    from candystore import spend, spend_report
+
+    try:
+        if args.spend_command == "sweep":
+            report = spend.sweep(
+                args.since, max_plane_lookups=args.max_plane_lookups, reresolve=args.reresolve
+            )
+            print(json.dumps(report, indent=2, default=str))
+            return 0
+        if args.spend_command == "value":
+            result = spend.set_value(
+                args.root_ref, args.value, kind=args.kind, by=args.by, basis=args.basis
+            )
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if args.spend_command == "root":
+            if args.direct:
+                with spend_report.read_cursor() as cur:
+                    report = spend_report.root_report(cur, args.ref.strip())
+            else:
+                report = spend_report.fetch(
+                    args.base_url, spend_report.root_path(args.ref.strip()), {}
+                )
+            if report is None:
+                print(f"candystore: no spend recorded for {args.ref}", file=sys.stderr)
+                return 1
+            render = spend_report.render_root
+        elif args.spend_command == "top":
+            if args.direct:
+                with spend_report.read_cursor() as cur:
+                    report = spend_report.top_report(
+                        cur, args.since, args.by, limit=args.limit, sort=args.sort
+                    )
+            else:
+                report = spend_report.fetch(args.base_url, "/spend/top", {
+                    "since": args.since, "by": args.by, "limit": str(args.limit),
+                    "sort": args.sort,
+                })
+            render = spend_report.render_top
+        else:
+            if args.direct:
+                with spend_report.read_cursor() as cur:
+                    report = spend_report.strategy_report(cur, args.since)
+            else:
+                report = spend_report.fetch(
+                    args.base_url, "/spend/strategy", {"since": args.since}
+                )
+            render = spend_report.render_strategy
+    except (ValueError, RuntimeError, OSError, psycopg2.Error) as exc:
+        print(f"candystore: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, default=str) if args.json else render(report))
     return 0
 
 
