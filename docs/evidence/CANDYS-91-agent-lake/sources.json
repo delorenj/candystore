@@ -1,0 +1,375 @@
+{
+  "as_of": "2026-12-20T22:40:00Z",
+  "cohort": [
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "743b9c3d-b8f2-5e75-8457-9b54a9aa237a"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "2e4a19c6-952c-5075-8a51-7864ddf74821"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "eb4fa928-6fe4-59ba-89ee-76b2e8263a15",
+          "parent_invocation_key": true,
+          "parent_invocation_nonempty": true,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T22:38:51.924+00:00",
+          "type": "bloodbank.agent.invocation.started"
+        },
+        {
+          "agent_id_present": false,
+          "id": "db09c32c-7dd3-5415-839b-ed6306e55c6f",
+          "parent_invocation_key": true,
+          "parent_invocation_nonempty": true,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T22:39:10.589+00:00",
+          "type": "bloodbank.agent.invocation.started"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "4a75bd27-58d8-5a5e-9340-ec2d1669ae49"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "4e11d425-cd4e-5b19-bd3c-0e9b3b1fd160",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T22:31:22.64+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "ec403f4d-4e19-517f-af95-5d00fb469878"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "5c273392-a4f5-578f-8ca9-cd74a54b63b7",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T22:21:22.504+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "fe3b5e61-ffdc-503b-a661-8274589701de"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "d144624d-37e7-5b5d-ba62-4f4dabe65d0a"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "9dddc312-76a4-5986-b687-c2206aef9c7c"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "cad84601-8149-5cd2-ae53-92e8356ba9a1",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T21:46:27.926+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "097667a8-dab6-5ea6-8901-1e7782114b20"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "7907815f-1679-57c3-ba88-44673302f3a2"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "625219a9-357a-590c-9fdb-c6cdeed871a4"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "f7f513bf-735d-51d4-8038-ab60781ca028"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "a3b9c28b-7502-5134-a594-905b0f475d18",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T21:26:24.306+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "80851062-76c5-52c7-b941-b5c19572a0aa"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "819fe8d1-9cd3-5829-af2a-343db4be6bec"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "f7d35ef0-d6c1-5453-828f-f404e40ac629"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "88825492-2638-536a-9892-1e4a8a36ae94",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T21:16:29.037+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "eb7419d8-ae8a-598a-a87c-0dad2056025b"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "ca489a67-b6c3-5b77-83bd-b64273e74015"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "e36a459d-d6f4-5b57-b88b-a182736a0cba",
+          "parent_invocation_key": true,
+          "parent_invocation_nonempty": true,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T21:11:39.682+00:00",
+          "type": "bloodbank.agent.invocation.started"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "7826b617-1369-51d3-b18b-ee71c718674d"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "09efc73f-b38f-565c-8fea-0a69ffeababc",
+          "parent_invocation_key": true,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T21:10:20.490567+00:00",
+          "type": "bloodbank.agent.invocation.started"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "c6f84014-31c2-5c07-87f8-aa854cdbabda"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "b6a62a8e-1ab7-5efc-ba85-068f642b3027",
+          "parent_invocation_key": null,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T21:04:07.77+00:00",
+          "type": "bloodbank.agent.invocation.completed"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [
+        {
+          "agent_present": false,
+          "event_id": "c2cac14e-05d6-5e8e-95f0-19469bf5b264",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T20:59:53+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "fe10bcfc-5c1a-54c8-8f41-303068c4c679",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:00:10+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "0ee0424b-dec7-5d03-a654-b74fc68aa352",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:00:12+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "a3ba24b4-ad10-5796-afc4-6f525a5f2999",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:00:22+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "819c45c8-1f89-531d-922d-ffe127059a37",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:00:24+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "9479d289-c77c-56b6-a270-357c3ebba701",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:00:38+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "6e04a601-6064-56ce-b9e7-2423ee8ccdb0",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:00:51+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "0f195f46-3c44-5280-b9db-4a7a2a60af52",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:01:03+00:00"
+        },
+        {
+          "agent_present": false,
+          "event_id": "4894d84c-8b9c-59af-878a-a88a97c83beb",
+          "parent_present": false,
+          "self_parent": null,
+          "time": "2026-12-20T21:04:07+00:00"
+        }
+      ],
+      "start_event_id": "c9861cfe-1f95-5f84-9137-efd389535d66"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "0ef1449e-67ba-588a-9244-e5a9c5deff7b",
+          "parent_invocation_key": true,
+          "parent_invocation_nonempty": true,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T20:54:06.892+00:00",
+          "type": "bloodbank.agent.invocation.started"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "65e19612-fdae-584b-91e1-cecf01900eaf"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "9eb31e54-6f94-52e3-96b4-19d817c27536",
+          "parent_invocation_key": true,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T20:53:25.107253+00:00",
+          "type": "bloodbank.agent.invocation.started"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "94fc1d2e-b52a-59f2-81f5-908cb220b12c"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "334c3359-2a94-544b-8b72-fd54b8bbc8d8",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T20:52:19.836+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "356b6516-6524-50aa-9f39-10ee26f844da"
+    },
+    {
+      "events": [
+        {
+          "agent_id_present": false,
+          "id": "c542d2fd-8918-54e3-9a8e-9f95a64f9030",
+          "parent_invocation_key": false,
+          "parent_invocation_nonempty": false,
+          "self_parent": false,
+          "subagent_hook": false,
+          "time": "2026-12-20T20:51:53.774+00:00",
+          "type": "bloodbank.agent.session.ended"
+        }
+      ],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "18d00cb3-b687-55f5-98af-9d20702aae01"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "674abfd3-ab8c-55b1-b9bb-94e23679dfe2"
+    },
+    {
+      "events": [],
+      "parent_matches": [],
+      "spend": [],
+      "start_event_id": "8a7c442f-2126-5a2a-995c-a0089c0e4468"
+    }
+  ],
+  "sentinel": 201,
+  "snapshot": "13860240:13860240:",
+  "snapshot_started_at": "2026-12-20T22:59:34.325765+00:00"
+}

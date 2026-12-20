@@ -19,8 +19,8 @@ def summarize(doc):
         requests = [e for e in events if e["type"] == REQUEST]
         results = [e for e in events if e["type"] == RESULT]
         replies = [e for e in events if e["type"] == REPLY]
-        rq = collections.Counter(e["tool_id"] for e in requests if e["tool_id"])
-        rs = collections.Counter(e["tool_id"] for e in results if e["tool_id"])
+        rq = collections.Counter(e["tool_group"] for e in requests if e["tool_group"])
+        rs = collections.Counter(e["tool_group"] for e in results if e["tool_group"])
         ids = rq.keys() | rs.keys()
         pairs = sum(rq[i] == 1 and rs[i] == 1 for i in ids)
         conflicts = sum(rq[i] > 1 or rs[i] > 1 for i in ids)
@@ -44,8 +44,8 @@ def summarize(doc):
             "tool_request_arguments_present": sum(e["arguments_present"] is True for e in requests),
             "tool_result_field_present": sum(e["result_present"] is True for e in results),
             "tool_pairs_unique_id": pairs, "tool_ids_conflicting": conflicts,
-            "tool_requests_without_id": sum(not e["tool_id"] for e in requests),
-            "tool_results_without_id": sum(not e["tool_id"] for e in results),
+            "tool_requests_without_id": sum(not e["tool_group"] for e in requests),
+            "tool_results_without_id": sum(not e["tool_group"] for e in results),
             "tool_request_ids_without_result": sum(rq[i] == 1 and not rs[i] for i in ids),
             "tool_result_ids_without_request": sum(rs[i] == 1 and not rq[i] for i in ids),
             "tool_success_results": len(successes), "tool_error_results": len(errors),
@@ -65,12 +65,46 @@ def summarize(doc):
     return {k: doc[k] for k in keys} | {"cohort": runs}
 
 
+def sanitize(doc):
+    """Convert the exact SQL projection to per-run non-reversible equivalence groups."""
+    doc = json.loads(json.dumps(doc))
+    window_keys = {"id", "time", "type", "reply_present", "tool_id_present", "tool_id",
+                   "arguments_present", "result_present", "tool_outcome", "turn_id"}
+    usage_keys = {"id", "time", "request_id_present", "usage_present"}
+    doc_keys = {"version", "snapshot", "snapshot_transaction_started_at", "as_of",
+                "candidate_start_scan_cap", "event_cap_sentinel", "cohort"}
+    run_keys = {"start_event_id", "start_time", "session_correlation_id", "turn_id",
+                "prompt_field_present", "window_events", "usage_events"}
+    if set(doc) != doc_keys:
+        raise ValueError("unexpected document projection")
+    for run in doc["cohort"]:
+        if set(run) != run_keys:
+            raise ValueError("unexpected run projection")
+        groups = {}
+        for event in run["window_events"]:
+            if set(event) != window_keys:
+                raise ValueError("unexpected window projection")
+            value = event.pop("tool_id")
+            if value is not None and value not in groups:
+                groups[value] = f"g{len(groups) + 1:04d}"
+            event["tool_group"] = groups.get(value)
+        for usage in run["usage_events"]:
+            if set(usage) != usage_keys:
+                raise ValueError("unexpected usage projection")
+            usage["type"] = "bloodbank.llm.usage.recorded"
+    return doc
+
+
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: audit_agent_lake.py METADATA_JSON OUTPUT_JSON")
-    data = json.loads(Path(sys.argv[1]).read_text())
-    output = summarize(data)
-    Path(sys.argv[2]).write_text(json.dumps(output, indent=2, sort_keys=True) + "\n")
+    if len(sys.argv) == 4 and sys.argv[1] == "--sanitize":
+        output = sanitize(json.loads(Path(sys.argv[2]).read_text()))
+        dest = sys.argv[3]
+    elif len(sys.argv) == 3:
+        output = summarize(json.loads(Path(sys.argv[1]).read_text()))
+        dest = sys.argv[2]
+    else:
+        raise SystemExit("usage: audit_agent_lake.py [--sanitize] INPUT_JSON OUTPUT_JSON")
+    Path(dest).write_text(json.dumps(output, indent=2, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":
