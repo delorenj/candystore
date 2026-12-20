@@ -1,6 +1,6 @@
 # CANDYS-91: bounded historical trajectory metadata audit
 
-**Status:** candidate for independent review, not accepted. Belsky level: a source-linked metadata boundary for any historical archived turn, not an evaluator or new recorder. These are descriptive observations only, outside I-19's post-cutover tree; no heuristic root is authoritative. Platform PRD `prds/prd-33GOD-2026-12-20/prd.md` §0 requires independent outcomes and the I-19 identity contract for joining runs to outcomes.
+**Status:** independently reviewed and accepted as a bounded historical audit; see [final review](review.md) for the exact candidate and checks. Belsky level: a source-linked metadata boundary for any historical archived turn, not an evaluator or new recorder. These are descriptive observations only, outside I-19's post-cutover tree; no heuristic root is authoritative. Platform PRD `prds/prd-33GOD-2026-12-20/prd.md` §0 requires independent outcomes and the I-19 identity contract for joining runs to outcomes.
 
 ## Source and method
 
@@ -80,7 +80,7 @@ No ticket was modified, duplicated, closed or unblocked. Parent must integrate t
 
 ## Independent review response (2026-12-20)
 
-The initial independent adversarial review of `a672d48ee0c6585e3167f57d14da28c5aa61eeb1` returned **changes requested**: the original frozen summary could not recompute event-level joins offline, and child/outcome source availability was not measured. The review also corrected the combined event cap description and requested parent Plane reconciliation. This revision adds original-snapshot sanitized event inputs, actual-entrypoint replay/privacy tests, the later fixed-anchor source audit and reconciliation above. These are proposed fixes, **not independent acceptance**. Re-review the exact revised commit; the original reviewer did not live-query the database and did not accept I-19 architecture.
+The initial independent adversarial review of `a672d48ee0c6585e3167f57d14da28c5aa61eeb1` returned **changes requested**: the original frozen summary could not recompute event-level joins offline, and child/outcome source availability was not measured. The review also corrected the combined event cap description and requested parent Plane reconciliation. This revision adds original-snapshot sanitized event inputs, actual-entrypoint replay/privacy tests, the later fixed-anchor source audit and reconciliation above. The exact revised candidate was subsequently accepted by the same independent reviewer, with no remaining blockers; [final review](review.md) records its scope, commands and limits. The reviewer did not live-query the database and did not accept I-19 architecture.
 
 ## Verification of revision
 
