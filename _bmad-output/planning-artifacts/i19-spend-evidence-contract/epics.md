@@ -2,8 +2,8 @@
 status: draft
 stepsCompleted: [1, 2, 3, 4]
 planningStatus: reconciled
-readiness: affected shared contracts remain open
-updated: 2026-12-21
+readiness: Krebs r3 settled; conservative spend source implementation proceeds; named integration holds remain
+updated: 2026-12-23
 author: candystore-pm
 workflow: bmad-create-epics-and-stories
 workflowMode: unattended reconciliation under explicit kickoff authority
@@ -20,6 +20,14 @@ epic: CANDYS-92
 ---
 
 # CandyStore — trustworthy spend and source-linked evidence
+
+## Working amendment — 2026-12-23
+
+The desk settled `krebs-i19-authority/3` and `krebs-i19-authority/3-vectors/1` by operator direction. The committed [Candystore r3 answer](krebs-r3-answer.md) maps the three CANDYS-94 items to §8 and governs wherever older planning text below still calls the concrete Krebs terms missing. No re-approval round is needed. CANDYS-94 closes as the consumed Krebs-contract disposition, not as producer certification or passing runtime tests.
+
+CANDYS-95 builds the retained usage foundation now; CANDYS-96 follows its existing prerequisite for binding/coherent attribution. Both pin `(workspace_key, incarnation, revision)` with usage and attribution revisions; CANDYS-96 consumes `bloodbank.ticket.binding.recorded`. V23–V25 are required executable obligations. A missing actual interface/schema or uncertified source remains pending/unknown, never guessed. Exact gateway/exporter admission, native proof, grades/formulas, snapshot/receipt and provider/original-command holds remain with the existing affected stories and named owners in the answer; CANDYS-94 is no longer their blanket approval gate. Only Krebs starts implementation. The historical local offers/peer packets remain unpublished and unchanged.
+
+The existing epics document already landed in the earlier planning commit. This amendment and the additive public answer supersede this document's old planning-turn-only instruction at its end; they do not authorise publication of held historical packets, deployment or runtime changes.
 
 ## Overview
 
@@ -107,7 +115,7 @@ This table maps scope, not execution status; read the linked board for status. I
 | 1.9 snapshot | [CANDYS-98](https://plane.delo.sh/33god/browse/CANDYS-98/) | 5 | L | Shared; CANDYS-94; reuse CANDYS-74/78 |
 | 1.10 receipts | [CANDYS-99](https://plane.delo.sh/33god/browse/CANDYS-99/) | 5 | L | Shared; CANDYS-94, CANDYS-96, CANDYS-98 |
 
-Shared stories remain Backlog plus `lifecycle:blocked`, each with a direct `CANDYS-94 -> story` blocking relation as well as actual internal sequencing. Local documentation enters Todo without a peer-agreement hold; Krebs alone starts implementation. The contract is PM-owned agreement, not a code dispatch. Do not requeue completed local work to create apparent movement.
+CANDYS-95 and CANDYS-96 proceed against the settled r3 contract and the working amendment above, in dependency order. The old blanket CANDYS-94 approval prerequisite is retired. Other shared stories retain their exact story-specific admission/integration holds until their own evidence resolves them; closing CANDYS-94 is not their completion or certification. Local documentation enters Todo without a peer-agreement hold; Krebs alone starts implementation. Do not requeue completed local work to create apparent movement.
 
 ## Epic 1: Trust ticket spend and inspect the evidence behind outcomes
 
@@ -239,7 +247,7 @@ Depends on 1.2's applicable subset and 1.9 for verified claims. The existing CAN
 
 BMAD activation/config resolved successfully; all four workflow steps were read in order for reconciliation. Existing completed progress and the explicit unattended kickoff supply planning direction; no human menu/approval loop is opened. Requirements/architecture coverage, story capability sizing, scoped entities, existing-work reuse and dependency direction were checked. No forward story dependency exists; independent preparation is ordered before snapshot integration and is not a technical prerequisite to it.
 
-**Draft readiness checks remain open**, not planning omissions: exact concrete producer/native/authority/schema contracts; snapshot/Waybill representation vectors; authenticated grade/action and aggregate report mapping. Their responsible owners and exact answer are on CANDYS-94, including 33GOD-195. Do not claim dependent stories ready, contract tests passed or I-19/I-20 delivered. Only local preparation needs no external agreement.
+**Readiness under the working r3 amendment:** the three concrete Krebs terms are settled and mapped in [krebs-r3-answer.md](krebs-r3-answer.md). CANDYS-95/96 source implementation proceeds conservatively without claiming real producer admission or integrated proof. Exact gateway/exporter admission, native certification, snapshot/Waybill representation, authenticated grade/action and aggregate report obligations stay with their named story-specific owners. No contract-test pass or I-19/I-20 delivery is claimed by this documentation amendment; old blanket CANDYS-94 readiness holds are superseded, not those owner obligations.
 
 Board writes use the owning PM lease and supported Pilot verbs. Every story is grouped under CANDYS-92 and discoverable from its corresponding root. Pilot refuses ordinary relates-to links involving an epic; use its supported epic membership command for the epic/root edge. This informational relation never establishes a provenance parent.
 
