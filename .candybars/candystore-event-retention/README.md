@@ -38,6 +38,14 @@ lines verified, SHA-256 in its manifest). A plain VACUUM then left the table
 files at 44.7 GB with about 9 GB of heap/TOAST free for reuse, so the next
 weeks of ingest fill freed pages instead of growing the volume.
 
+Rules (2026-12-23, Jarad): `bloodbank.cron.candybar.invoked` and
+`.completed` at 30 days (~1.9M rows, ~3.7 GB, ~60 MB/day; Candybar keeps its
+own run history). `failed`, `skipped`, `created` and `updated` stay unruled.
+Archives now have retention too: after pruning, `prune.sh` deletes
+`events-*.jsonl.gz` archives (and their `.manifest.json`) older than 90 days
+by mtime, on local disk (`CANDYSTORE_ARCHIVE_KEEP_DAYS` overrides). Before
+this the archive directory grew without bound (5.8 GB on 2026-12-23).
+
 A manual VACUUM in `candystore-postgres` needs `PARALLEL 0`: the container's
 `/dev/shm` is 64 MB and a parallel index vacuum fails with "could not resize
 shared memory segment". Autovacuum is unaffected.

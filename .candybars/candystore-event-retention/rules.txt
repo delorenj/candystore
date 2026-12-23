@@ -23,3 +23,8 @@ bloodbank.agent.tool.* 30
 bloodbank.agent.hook.* 30
 bloodbank.system.hook.* 30
 bloodbank.llm.allowance.observed 30
+# Candybar job start/finish telemetry (2026-12-23, Jarad): ~980k invoked +
+# ~937k completed rows, ~3.7 GB, ~60 MB/day. Candybar keeps its own run history,
+# so these are ephemeral here. failed/skipped/created/updated stay unruled.
+bloodbank.cron.candybar.invoked 30
+bloodbank.cron.candybar.completed 30
