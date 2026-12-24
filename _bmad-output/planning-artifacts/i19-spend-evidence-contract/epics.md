@@ -3,7 +3,7 @@ status: draft
 stepsCompleted: [1, 2, 3, 4]
 planningStatus: reconciled
 readiness: Krebs r3 settled; conservative spend source implementation proceeds; named integration holds remain
-updated: 2026-12-23
+updated: 2026-12-24
 author: candystore-pm
 workflow: bmad-create-epics-and-stories
 workflowMode: unattended reconciliation under explicit kickoff authority
@@ -28,6 +28,10 @@ The desk settled `krebs-i19-authority/3` and `krebs-i19-authority/3-vectors/1` b
 CANDYS-95 builds the retained usage foundation now; CANDYS-96 follows its existing prerequisite for binding/coherent attribution. Both pin `(workspace_key, incarnation, revision)` with usage and attribution revisions; CANDYS-96 consumes `bloodbank.ticket.binding.recorded`. V23–V25 are required executable obligations. A missing actual interface/schema or uncertified source remains pending/unknown, never guessed. Exact gateway/exporter admission, native proof, grades/formulas, snapshot/receipt and provider/original-command holds remain with the existing affected stories and named owners in the answer; CANDYS-94 is no longer their blanket approval gate. Only Krebs starts implementation. The historical local offers/peer packets remain unpublished and unchanged.
 
 The existing epics document already landed in the earlier planning commit. This amendment and the additive public answer supersede this document's old planning-turn-only instruction at its end; they do not authorise publication of held historical packets, deployment or runtime changes.
+
+## Report consumer amendment — 2026-12-24
+
+CANDYS-97 accepts [bounded report-consumer contract preparation r1](report-consumer-preparation-r1.md) for Grolf 33GOD-209 and Holocene's queue. It pins typed semantic slots, original-completion-plus-24-hour behavior, retained evidence, source-order/current/conflict recovery and provisional/weighting rules; it does **not** allocate a Bloodbank type, accept a ready wire mapping or claim a live projection. Bloodbank's existing BB-112 report-allocation request must return the exact schema/field/source mapping, and Pilot PX-59 must supply its actual completion overlay. Reuse those owner turns; no new story, worker, store or clock. CANDYS-96, report/grade authority and all named integration holds remain; bounded preparation is not blocked on another r3 approval. The r3 amendment above remains in force.
 
 ## Overview
 
