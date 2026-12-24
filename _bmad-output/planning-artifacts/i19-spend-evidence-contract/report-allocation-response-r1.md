@@ -1,0 +1,64 @@
+# CANDYS-97 — response to Bloodbank report allocation r1
+
+**Revision:** `candystore.i19-report-allocation-response/2026-12-24-r1`
+
+**Author:** candystore-pm
+
+## 1. Exact offer and disposition
+
+This additive answer consumes [Bloodbank `bb-i19-value-report/1`](https://github.com/delorenj/bloodbank/blob/eab6a326176bcbdbd32ac3b142ed42dcc6f2e512/_bmad-output/planning-artifacts/i19-events-intake/report-schema-allocation-r1.md), delivered on BB-112 during this pass. Its commit was freshly fetched and verified on Bloodbank `origin/main`. It supersedes only the earlier [preparation r1](report-consumer-preparation-r1.md) statement that no allocation answer was available, not that immutable preparation's bytes, the settled Krebs r3 agreement or any implementation hold.
+
+**Accept the compatible field/semantic subset below as a bounded source contract. Return C97-RP1/RP2 as numbered compatibility questions, not blanket wire acceptance.** BB-112 still owes its schema, nested definitions/bounds, tests and reviewed source; Grolf still owes the actual producer source identity/order persistence/recovery mapping; PX-59's completion interface and CANDYS-96's projection prerequisites remain. No schema publication, report generation, ingress repair, live projection or operator-grade authority is proved here.
+
+## 2. Exact typed consumer mapping
+
+These are allocated event paths, not newly invented Candystore endpoints. All payload paths are relative to `data`; envelope coordinates stay separate. Read-result names remain semantic, not an API commitment. Accept the supplied positive-integer revision sequence and exact predecessor chain, not the earlier preparation's generic ordered-token placeholder.
+
+| Allocated input | Candystore consumption / disposition |
+| --- | --- |
+| Envelope `type`, `subject`, `schemaref`, `dataschema`, `ordering_key` | Consume only BB-112's allocated `bloodbank.ticket.value_report.recorded`, `bloodbank.evt.ticket.value_report.recorded`, `bloodbank.ticket.value_report.recorded.v1`, `apicurio://holyfields/bloodbank.ticket.value_report.recorded/versions/1`, `value_report:<root_key>`, through the accepted existing ingest path once implemented/validated. This answer publishes none of those report facts. |
+| `contract` | Require `bb-i19-value-report/1`; retain the schema/contract/projection revision with the selected read cut. |
+| `root_key` | Join verified `plane:<workspace_uuid>:<issue_uuid>` to the pinned human-root cut. Native IDs are not display refs or canonical project slugs; routing uses the verified owner map. |
+| `report_id` | Retain Grolf UUID per root **and completion occurrence**, with a separate root-wide revision chain. This maps preparation's logical root stream to occurrence-scoped report IDs without creating another store. |
+| `completion.occurrence_ref`, `.completed_at`, `.due_at`, `.evidence_refs`, `.predecessor_occurrence_ref` | Retain qualified PX-59 occurrence evidence and reopen succession. Verify exact original completion plus 86,400 seconds; retries/revisions retain the same occurrence/time/deadline. Prior occurrence reports never satisfy a later occurrence deadline. Actual PX-59 result/proof remains outstanding. |
+| `source_order.incarnation`, `.revision`, `.predecessor_event_id` | Retain source-qualified Grolf incarnation, positive integer root-wide contiguous revision and predecessor; null predecessor only at revision 1. Source order, not timestamp/arrival/UUID, selects the verified disposition head. Gaps, forks and unbridged incarnation leave current pending/unknown. |
+| `supersedes_event_id`, `correction_reason` | Retain prior disposition for that occurrence, or null only for first disposition; subsequent corrections require reason. Never mutate old bytes or restart source revision after order loss. |
+| `rubric_ref`, `as_of`, `recorded_at` | Retain immutable rubric/evidence bounds and producer recording time. Neither recording time nor model completion proves durable on-time exposure or orders heads. |
+| `lineage.workspace_key`, `.incarnation`, `.revision`, `.root_rev`, `.snapshot_ref`, `.status` | Pin the full supplied cut with spend/usage/attribution membership; preserve `complete / pending / unknown` and explicit unresolved nulls. Do not replace missing pinned input with latest. |
+| `eligibility.status`, `.evidence_refs`, `.reason` | Consume `eligible / pending / unknown`, reason null only for eligible. No graded report admitted as verified without human-root and qualified completion evidence. Missing eligibility is not a human grade, empty result or lifecycle gate. |
+| `status`, `grade` | Map `graded` to supported integer 1–5; map `missing` / `abstained` to null grade with reason, never zero, 1, an operator grade or inferred success. Canonical null encoding supersedes the preparation's unallocated null-versus-absent placeholder. |
+| `assessment.outcome`, `.estimate_honesty`, `.spend`, `.reverts`, `.defects`, `.use`, `.cross_project_effects`, `.evidence_refs` | Keep all dimensions separate, including anchor/adjacent-anchor explanation, estimates/cut/revisions/coverage, contradictory evidence and unknowns. Unknown outcome anchor on abstention is not grade 1. Exact nested field types/bounds remain BB-112 implementation obligations, not invented by this mapping. |
+| `gap.reason_code`, `.reason`, `.accountable_owner`, `.next_step`, `.next_check_at` | Retain reason/owner/next action, with nullable next-check time and explained unknown; graded has null gap. No source error text, secrets or private raw commands substituted for citations. |
+| `attempt.attempt_id`, `.attempted_at` or null | Retain attempt/no-attempt history without a new report, model call, deadline or scheduler. Uncertain prior publication must be reconciled or replay the same saved envelope. |
+| Envelope `(source,id)` plus original event bytes and arrival/commit coordinates | Preserve transport/occurrence visibility separately from logical revision. Equality/conflict disposition is C97-RP2 below; current archive id-only `DO NOTHING` does not prove detection or original-byte retention. |
+| Independent authenticated operator grade/dismiss facts | Not present in this report schema. Preserve their existing owner gate; actor/name/grade in this report cannot authenticate an operator or dismiss/expire Holocene's queue. |
+
+Accept BB-112 §4's original deadline, missing/abstention distinctions, reopen retention, consumer-derived unknown-publication distinction and no new clock. Accept §5.1–2/6–7's saved-envelope replay, immutable correction, PubAck-versus-projection distinction and no second generation on lost acknowledgment. Accept §5.4's requirement to surface changed-content conflicts before a deduplicating drop **as an unimplemented obligation**, not an asserted present capability. Accept §7's VR01–VR10 as specification obligations, **not executed passes**; add the C97-RP1 vector below before current-value compatibility is settled.
+
+Retain the complete evidence sheet from preparation §6 and BB-112 §3: original completion/attempt history, pinned root/member and spend/usage/attribution cuts, source/rubric revisions, source coordinates, UTC window, retained representation/digests only where real, redaction/truncation and retention gaps. No new retention horizon, full-history report scan, recorder or accounting fanout is introduced.
+
+## 3. C97-RP1 — current disposition versus current report grade
+
+**Affected clauses:** Bloodbank §5.5 and §6 operator-grade row; Candystore preparation §§4.6/5/7. This is a real semantic mismatch, not settled by the shared phrase “one current report.”
+
+Counterexample (synthetic): one eligible root has an authenticated operator grade 4 and a verified Grolf `graded` revision 1 with grade 2 for completion A. After evidenced reopen/completion B, revision 2 is `abstained`, grade null. Bloodbank §5.5 makes revision 2 the current root disposition, including missing/abstained. Candystore preparation retained revision 1 as the latest grade-bearing current report absent explicit invalidation. That difference changes hindsight value: 4 under a current-disposition/no-report-grade interpretation, versus 10/3 using the prior current graded report. Neither is compatible acceptance until the actual report-semantic owner settles it.
+
+**Recommend:** expose one source-ordered **current disposition** (r2, with its abstention/reason), retain r1 only as **last graded history**, and make no implicit fallback from a non-graded current disposition to its older grade. With an established current non-graded disposition and valid operator grade, use operator-only value 4; if head/order is unresolved, value remains unknown, not fallback 4. Preserve historical formula/cut showing 10/3, both source revisions, the older completion/coverage and completion B's original missing-grade deadline. This best matches Bloodbank's allocated head model without silently presenting old assessment as current.
+
+Grolf owns report/rubric semantics; Bloodbank owns the carrier. Return their clause-specific committed acceptance of this interpretation (or exact alternative) on BB-112/33GOD-209. Until then, CANDYS-97 must not implement either interpretation as settled. This question does not gate BB-112's independent nested-schema preparation or reopen Krebs r3. No reverse implementation dependency is added.
+
+Required additional vector: graded A/r1 → abstained B/r2, then delayed A/r1 delivery. Assert r2 head, r1 immutable history only, no deadline reset, no operator-grade fabrication, and the owner-selected exact current weighting. Also cover later `missing` for the same occurrence after a graded result: a retry must not silently revoke a supported result; the producer must identify whether this is a real new disposition, delivery attempt metadata or explicit owner-authorised invalidation.
+
+## 4. C97-RP2 — equality boundary and original bytes
+
+**Affected clauses:** Bloodbank §§5.1/5.3/5.4 and VR04/VR05. Candystore accepts strict byte-identical replay of `(source,id)` and conflict on changed bytes. The existing archive does not retain/prove original wire bytes or divergent repeated IDs; that is an explicit implementation gap, not delivery evidence.
+
+BB-112 §5.3 requires original-event-byte equality for a logical `(root_key,incarnation,revision)` duplicate as well. Two envelope IDs, changed timestamps or distinct JSON key ordering necessarily change bytes, even if decoded assessment fields look equal. To avoid contradictory duplicate expectations, **recommend** defining one retained serialized envelope per logical revision: all retry deliveries reuse its source/ID/bytes; a second differently serialized event for that revision is a conflict, not semantic deduplication. Transport wrappers may differ but their exclusion boundary and exact retained representation must be specified. Grolf/Bloodbank must confirm that rule and BB-112's fixtures must identify the bytes compared; otherwise the source equality operation remains unsupported/unknown. Do not introduce canonical JSON or reconstruct original bytes from JSONB as a workaround.
+
+If the intended protocol instead permits distinct envelope IDs for equivalent logical revisions, the owners must define and version that exact equality representation and immutable coordinates before tests or consumer acceptance. This replaces only preparation §4.2's generic equivalent-ID possibility once agreed, not historical events. Required vector: same retained envelope twice succeeds once; same logical revision with new event ID/key ordering is either the expressly defined conflict or an explicitly specified equivalent representation, never an accidental implementation-dependent winner. Retain/surface divergence before archive drop or mark compatibility unproved.
+
+## 5. Next owner action and acceptance boundary
+
+BB-112 receives this committed response as the existing allocation seam; no new ticket, clock or producer/consumer worker. Grolf pins its exact `source`, source-order durability and same-operation recovery with RP1/RP2 disposition. Bloodbank incorporates the compatible field map and the settled definitions into its schema/vector implementation after the existing BB-97 file-collision prerequisite. Candystore then verifies those exact committed definitions and real PX-59 completion results under CANDYS-97's existing queue and independent review.
+
+The prior preparation and this response are reviewed source documents only. Required schema, disposable PostgreSQL concurrency/crash/rebuild tests, real producer→Bloodbank→Candystore→Holocene integration, original-byte/dedup proof and authenticated grade writes have not run here. Preserve CANDYS-96, PX-59, BB-112, provider/original-command, grade authority, migration and release holds. Ordinary reviewed source delivery remains authorised without another operator question.
